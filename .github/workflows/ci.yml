@@ -7,13 +7,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: node --test demo/test.cjs
       - run: node scripts/offline.cjs && git diff --exit-code docs/index.html public/Zovany.html
-      - run: ./start.sh > "$RUNNER_TEMP/launch.log"
+      - run: ./start.sh
+      - if: failure()
+        run: ./start.sh logs
       - run: docker compose --env-file .env.demo exec -T app pnpm exec tsx scripts/check-isolation.ts
       - run: ./start.sh test
       - run: docker compose --env-file .env.demo exec -T app pnpm test

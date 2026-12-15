@@ -19,6 +19,7 @@ case "${1:-start}" in
   test) compose_local exec -T app node scripts/smoke-local.mjs ;;
   start)
     compose_local up --build -d --wait
+    if [ "${CI:-}" = "true" ]; then exit 0; fi
     printf '\nOpen http://127.0.0.1:3194/login\nEmail demo@example.test\nPassword '
     compose_local exec -T app cat /state/login
     printf '\n'
