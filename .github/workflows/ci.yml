@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - run: node --test demo/test.cjs
       - run: node scripts/offline.cjs && git diff --exit-code docs/index.html public/Zovany.html
       - run: ./start.sh
