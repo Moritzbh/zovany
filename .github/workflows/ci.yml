@@ -19,6 +19,5 @@ jobs:
         run: ./start.sh logs
       - run: docker compose --env-file .env.demo exec -T app pnpm exec tsx scripts/check-isolation.ts
       - run: ./start.sh test
-      - run: docker compose --env-file .env.demo exec -T app pnpm test
-      - run: docker compose --env-file .env.demo exec -T app pnpm audit --prod --audit-level high
       - run: docker compose --env-file .env.demo restart app && docker compose --env-file .env.demo up -d --wait && ./start.sh test
+      - run: docker compose --env-file .env.demo exec -T app pnpm audit --prod --audit-level high
