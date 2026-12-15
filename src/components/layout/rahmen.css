@@ -1,0 +1,29 @@
+/*
+ * Rahmen: die Seitenleiste bleibt in Hell und Dunkel eine dunkle Schale (ruhig, tritt hinter den Inhalt zurück).
+ * Die Skalen, die zovany-flaechen.css je Theme umdreht, werden hier für die Schale festgehalten, damit
+ * text-slate-400 und Co. in beiden Themes dieselbe helle Schrift auf dunklem Grund ergeben.
+ */
+[data-zv-app] [data-schale],
+.dark [data-zv-app] [data-schale] {
+  --schale: #141514;
+  --schale-2: #1B1C1B;
+  --schale-linie: #262826;
+  --color-slate-100: #F2F2EE;
+  --color-slate-200: #E9E9E4;
+  --color-slate-300: #C9CAC4;
+  --color-slate-400: #9A9B94;
+  --color-slate-500: #7A7C75;
+  --color-slate-600: #63655F;
+  --color-emerald-400: #3FB67A;
+  --color-amber-400: #E3A63B;
+  --color-red-400: #F0645A;
+  color-scheme: dark;
+  background-color: var(--schale);
+  color: var(--color-slate-200);
+}
+
+/* shadcn-Menüs und -Auswahlen im Dunkeln: Hervorhebung aus der Fläche statt hellem Indigo */
+.dark [data-zv-app] {
+  --accent: var(--color-slate-100);
+  --accent-foreground: var(--color-slate-900);
+}

@@ -1,0 +1,3144 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SubscriptionPlan {
+  FREE
+  DEMO
+  STARTER
+  GROWTH
+  PROFESSIONAL
+  AGENCY
+}
+
+enum AiProvider {
+  GEMINI_API
+  VERTEX_AI
+  NANOBANANA
+  OPENAI
+  ANTHROPIC
+  KNIGHTVISION
+}
+
+model Agency {
+  id                    String                  @id @default(cuid())
+  name                  String
+  // Agency CI / Branding (for whitelabel)
+  logo                  String? // Base64 encoded image (for light backgrounds)
+  logoDark              String? // Base64 encoded image (for dark backgrounds)
+  website               String?
+  primaryColor          String? // Hex, e.g. "#6366F1"
+  secondaryColor        String? // Hex
+  accentColor           String? // Hex
+  brandFont             String? // Font family name
+  documents             String? // JSON: [{name, data, mimeType}]
+  // Custom portal domain (future feature, e.g. "portal.meineagentur.de")
+  customPortalDomain    String?                 @unique
+  customDomainVerified  Boolean                 @default(false)
+  onboardingCompleted   Boolean                 @default(false)
+  users                 User[]
+  apiSchluessel         ApiSchluessel[]
+  clients               Client[]
+  contacts              Contact[]
+  aiUsageLogs           AiUsageLog[]
+  aiUsageMonthlyClients AiUsageMonthlyClient[]
+  aiUsageMonthlyAgency  AiUsageMonthlyAgency[]
+  balanceCents          Int                     @default(0)
+  stripeCustomerId      String?                 @unique
+  stripeSubscriptionId  String?                 @unique
+  subscriptionPlan      SubscriptionPlan        @default(FREE)
+  // Abrechnung: "stripe" (Agenturen direkt) oder "shopify" (kam über die Shopify-App, zahlt nur über Shopify Billing,
+  // App-Store-Regel 1.2.1). Siehe lib/shopify-abrechnung.ts
+  abrechnung            String                  @default("stripe")
+  shopifyAboId          String? // gid://shopify/AppSubscription/…
+  shopifyAboShop        String? // Shop, über dessen Installation abgerechnet wird
+  shopifyAboStatus      String? // PENDING | ACTIVE | CANCELLED | DECLINED | EXPIRED | FROZEN
+  shopifyNutzungId      String? // Line-Item der Nutzungsabrechnung (Guthaben aufladen)
+  monthlyCredits        Int                     @default(0) // Credits included in current plan
+  creditsResetAt        DateTime? // When credits were last reset
+  // Account activation gate: new sign-ups are pending until admin approves
+  pendingActivation     Boolean                 @default(true)
+  // BYOK: own AI credentials for DEMO plan (and optional Enterprise overrides)
+  aiCredentials         AiCredential[]
+  aiCredentialLogs      AiCredentialAccessLog[]
+  subscriptions         Subscription[]
+  balanceTransactions   BalanceTransaction[]
+  gdprRequests          GdprRequest[]
+  supportTickets        SupportTicket[]
+  userFeedbacks         UserFeedback[]
+  teamInvites           TeamInvite[]
+  deletedAt             DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  name               String?
+  hashedPassword     String?
+  agencyId           String
+  agency             Agency              @relation(fields: [agencyId], references: [id])
+  role               String              @default("MEMBER") // ADMIN, MEMBER
+  isPlatformAdmin    Boolean             @default(false)
+  emailVerified      Boolean             @default(false)
+  verificationToken  String?             @unique
+  verificationSentAt DateTime?
+  // Passwort zuruecksetzen: gespeichert wird nur der SHA-256-Hash des Tokens,
+  // der Klartext steht ausschliesslich im Link in der E-Mail.
+  resetTokenHash     String?             @unique
+  resetTokenExpires  DateTime?
+  resetSentAt        DateTime?
+  deletedAt          DateTime?
+  deleteReason       String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  adminAuditLogs     AdminAuditLog[]
+  brainConversations BrainConversation[]
+  gdprRequests       GdprRequest[]
+  gdprCompleted      GdprRequest[]       @relation("GdprCompletedBy")
+  privacySettings    PrivacySettings?
+  loginActivities    LoginActivity[]
+  supportTickets     SupportTicket[]
+  userFeedbacks      UserFeedback[]
+  sentTeamInvites    TeamInvite[]
+  brandZugaenge      BrandZugang[]
+  onboardingProgress OnboardingProgress?
+  tourFeedbacks      TourFeedback[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Client {
+  id                        String                     @id @default(cuid())
+  name                      String
+  website                   String?
+  instagramUrl              String?
+  tiktokUrl                 String?
+  logoUrl                   String? // Vercel Blob URL of uploaded client logo
+  logoRightsConfirmed       Boolean                    @default(false)
+  logoRightsConfirmedAt     DateTime?
+  industry                  String?
+  crawledData               String? // Raw crawled data as JSON
+  structuredData            String? // JSON: Structured extraction from documents (Step 1)
+  compressedData            String? // JSON: Semantic compression for AI context (Step 2)
+  documentProcessedAt       DateTime? // When the semantic compression pipeline last ran
+  agencyId                  String
+  agency                    Agency                     @relation(fields: [agencyId], references: [id])
+  styleguide                Styleguide?
+  competitors               Competitor[]
+  marketAnalysis            MarketAnalysis?
+  strategies                Strategy[]
+  campaigns                 Campaign[]
+  creativeBatches           CreativeBatch[]
+  trendResearches           TrendResearch[]
+  adPerformances            AdPerformance[]
+  portalAccess              ClientPortalAccess?
+  brainSummary              ClientBrainSummary?
+  clientBrain               ClientBrain?
+  aiDecisionLogs            AiDecisionLog[]
+  dailyReports              DailyReport[]
+  weeklyInsights            WeeklyInsight[]
+  brainCycleLogs            BrainCycleLog[]
+  brainActions              BrainAction[]
+  autonomySettings          AutonomySettings?
+  pendingManusTasks         PendingManusTask[]
+  agencyNotes               AgencyNote[]
+  abTests                   ABTest[]
+  videoUploads              VideoUpload[]
+  products                  Product[]
+  activeOffers              ActiveOffer[]
+  metaConnection            MetaConnection?
+  venonConnection           VenonConnection?
+  shopifyConnection         ShopifyConnection?
+  sellerboardConnection     SellerboardConnection?
+  klaviyoConnection         KlaviyoConnection?
+  posthogConnection         PosthogConnection?
+  seitenFunnelTage          SeitenFunnelTag[]
+  seitenFunnelImporte       SeitenFunnelImport[]
+  seitenFaktTage            SeitenFaktTag[]
+  amazonTage                AmazonTag[]
+  trackingSheetDays         TrackingSheetDay[]
+  trackingSheetMonths       TrackingSheetMonth[]
+  testrunden                Testrunde[]
+  anlaesse                  BrandAnlass[]
+  marktLaender              String? // Event-Kalender: von Hand festgelegte Länder ("US" oder "DE,AT"), leer = automatisch aus dem Meta-Spend
+  metaAds                   MetaAd[]
+  creativeVideoAnalysen     CreativeVideoAnalyse[]
+  creativeSnapshots         CreativeSnapshot[]
+  slackVerbindung           SlackVerbindung?
+  creativeIterationen       CreativeIteration[]
+  metaAdInsightDays         MetaAdInsightDay[]
+  metaAdInsightBreakdowns   MetaAdInsightBreakdown[]
+  metaImportRuns            MetaImportRun[]
+  shopProfile               ShopProfile?
+  shopProducts              ShopProduct[]
+  shopVariants              ShopVariant[]
+  shopCollections           ShopCollection[]
+  shopOrders                ShopOrder[]
+  shopOrderLines            ShopOrderLine[]
+  shopifyImportRuns         ShopifyImportRun[]
+  brandProfile              BrandProfile?
+  morgenbriefe              Morgenbrief[]
+  vorschlaege               Vorschlag[]
+  anzeigenAngles            AnzeigenAngle[]
+  angleKatalog              AngleKatalogEintrag[]
+  metaCampaigns             MetaCampaign[]
+  metaAdSets                MetaAdSet[]
+  kampagnenPlan             KampagnenPlan?
+  boardBilder               BoardBild[]
+  boardKarten               BoardKarte[]
+  boardKommentare           BoardKommentar[]
+  boardBewertungen          BoardBewertung[]
+  creativeMatrix            CreativeMatrix?
+  creativeMatrixZeilen      CreativeMatrixZeile[]
+  produktionsJobs           ProduktionsJob[]
+  wettbewerber              Wettbewerber[]
+  wettbewerbsAnzeigen       WettbewerbsAnzeige[]
+  brainConversations        BrainConversation[]
+  manualCreatives           GeneratedCreative[]        @relation("ManualCreatives")
+  strategicInsightRuns      StrategicInsightRun[]
+  aiReportRuns              AIReportRun[]
+  metaAccessToken           String? // Meta Marketing API token (per client) — LEGACY, use MetaConnection
+  metaAdAccountId           String? // Meta Ad Account ID (act_xxx)
+  metaPageId                String? // Facebook Page ID
+  metaTokenExpiresAt        DateTime? // When the Meta token expires
+  metaTokenType             String? // "short_lived" | "long_lived"
+  metaTokenRefreshedAt      DateTime? // Last time token was refreshed/exchanged
+  metaDeauthorizedAt        DateTime? // Set when user revokes token via Meta
+  metaPixelId               String? // Facebook Pixel ID for Conversions API
+  metaDatasetId             String? // Server-side Dataset ID for CAPI
+  businessType              String? // "ecommerce" | "local_service" | "saas" | "other"
+  geoTargeting              Json? // { countries?: string[], regions?: string[], cities?: [{key, name, radius?}], excludedRegions?: string[] }
+  geoTargetingScope         String? // "national" | "regional" | "local"
+  funnelUrlTofu             String? // TOFU: Awareness landing page (e.g. blog, about)
+  funnelUrlMofu             String? // MOFU: Consideration page (e.g. services, offer)
+  funnelUrlBofu             String? // BOFU: Conversion page (e.g. contact, booking, shop)
+  productPages              Json? // LEGACY: [{ url, title, category?, price? }] — use Product model instead
+  productCatalogLastCrawled DateTime? // Last time products were crawled
+  targetAudience            String? // Target audience description
+  budgetRange               String? // e.g. "1000-5000"
+  goals                     String? // Campaign goals
+  documents                 String? // JSON: [{name, url, mimeType, size, extractedText?}] — uploaded context docs (e.g. Zielgruppenanalyse, Branding)
+  workflowStatus            String                     @default("IDLE") // IDLE, ANALYZING, READY, STRATEGY_PENDING, COMPLETE
+  aiUsageLogs               AiUsageLog[]
+  aiUsageMonthly            AiUsageMonthlyClient[]
+  performanceSnapshots      PerformanceSnapshot[]
+  campaignTemplates         CampaignSettingsTemplate[]
+  audiences                 MetaAudience[]
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  brandZugaenge             BrandZugang[]
+  brandEinladungen          BrandEinladung[]
+}
+
+model Styleguide {
+  id                    String   @id @default(cuid())
+  clientId              String   @unique
+  client                Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  // Strategic Foundation
+  brandStory            String? // Brand origin story
+  brandPersonality      String? // Brand personality / archetype description
+  brandArchetype        String? // Carl Jung archetype name
+  brandMission          String? // Mission statement
+  brandVision           String? // Vision statement
+  brandValues           String[] // Value names
+  brandValuesDetailed   String? // JSON: { name, description }[]
+  positioning           String? // USP / positioning statement
+  targetAudience        String? // JSON: { primary, secondary }
+  // Visual Identity
+  colors                String[] // Hex codes
+  colorUsage            String? // JSON: full color entries with usage, RGB, ratio
+  colorCombinations     String? // JSON: { allowed, forbidden }
+  typography            String // JSON with font info
+  imageryStyle          String? // Description of photography/illustration style
+  imageryDosdonts       String? // JSON: { dos, donts }
+  graphicElements       String? // Description of graphic elements, icons, patterns
+  logoUrl               String?
+  logoUsageGuidelines   String? // JSON: logo variations, spacing, min size, dos/donts
+  // Tone of Voice
+  toneOfVoice           String
+  voiceDimensions       String? // JSON: { character, tone, language, purpose }
+  addressForm           String? // "du" or "Sie"
+  genderLanguage        String? // Gender language approach
+  corporateWording      String? // JSON: { preferred, avoided }
+  toneExamples          String? // JSON: do/don't examples for tone
+  // Guidelines
+  dosDonts              String? // JSON: general brand dos and donts
+  socialMediaGuidelines String? // JSON: platform-specific rules
+  applicationExamples   String? // JSON: { digital, print, advertising }
+  // Manus AI Output
+  manusOutputUrl        String? // URL to the Manus-generated brand style guide
+  manusTaskId           String? // Manus task ID for reference
+  manusHtmlContent      String? // Stored HTML content of the brand style guide
+  structuredData        String? // JSON: AI-extracted structured summary for reuse in pipelines
+  status                String   @default("PENDING") // PENDING, GENERATING, COMPLETED, FAILED
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Competitor {
+  id                  String   @id @default(cuid())
+  clientId            String
+  client              Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name                String
+  website             String
+  analysis            String // AI-generated analysis (legacy: strengths/weaknesses/differentiators/summary)
+  swotAnalysis        String? // JSON: detailed SWOT
+  marketPosition      String? // Market positioning description
+  pricingStrategy     String? // Pricing strategy analysis
+  contentStrategy     String? // Content strategy analysis
+  socialMediaPresence String? // JSON: platforms, followers, engagement, ad strategy
+  structuredData      String? // JSON: AI-extracted structured summary
+  createdAt           DateTime @default(now())
+}
+
+model MarketAnalysis {
+  id              String   @id @default(cuid())
+  clientId        String   @unique
+  client          Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  marketOverview  String // General market overview
+  trends          String // JSON: array of market trends
+  opportunities   String // JSON: array of opportunities
+  threats         String // JSON: array of threats
+  targetSegments  String? // JSON: identified target segments
+  recommendations String? // Strategic recommendations
+  structuredData  String? // JSON: AI-extracted structured summary for reuse in pipelines
+  status          String   @default("PENDING") // PENDING, GENERATING, COMPLETED, FAILED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Strategy {
+  id                    String          @id @default(cuid())
+  clientId              String
+  client                Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title                 String
+  description           String
+  targetAudience        String
+  targetAudienceDetails String? // JSON: detailed personas, demographics, psychographics
+  budget                Float
+  exactBudget           Float? // User-provided exact budget
+  frequencyDays         Int
+  aiRecommendation      String
+  goal                  String? // Campaign goal (awareness, leads, sales, engagement)
+  creativeStrategy      String? // JSON: creative output plan (types, frequency, testing)
+  contentCalendar       String? // JSON: weekly content plan
+  channelStrategy       String? // JSON: platform-specific strategy
+  kpis                  String? // JSON: KPIs and metrics
+  budgetAllocation      String? // JSON: budget split across channels/phases
+  userInputs            String? // JSON: all user questionnaire inputs
+  documents             String? // JSON: uploaded document references
+  // Manus AI Output
+  manusOutputUrl        String? // URL to the Manus-generated strategy
+  manusTaskId           String? // Manus task ID for reference
+  manusHtmlContent      String? // Stored HTML content of the strategy
+  structuredData        String? // JSON: AI-extracted structured strategy for creative pipeline
+  status                String          @default("DRAFT") // DRAFT, GENERATING, COMPLETED, FAILED
+  creativeBatches       CreativeBatch[]
+  createdAt             DateTime        @default(now())
+}
+
+model Campaign {
+  id             String    @id @default(cuid())
+  clientId       String
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  metaCampaignId String?
+  name           String
+  objective      String // e.g. OUTCOME_TRAFFIC
+  status         String    @default("DRAFT") // DRAFT, PLANNED, DEPLOYED, PUBLISHED, PAUSED
+  budget         Float
+  startDate      DateTime
+  endDate        DateTime?
+  funnelStage    String? // TOFU | MOFU | BOFU — for campaign reuse matching
+  campaignType   String? // "CBO" | "ABO" — budget optimization level
+  bidStrategy    String? // LOWEST_COST | COST_CAP | BID_CAP
+  executionPlan  String? // JSON: full campaign params for deferred publish
+  publishBlocker String? // Why not published (e.g. MISSING_ADS_MANAGEMENT)
+  publishedAt    DateTime?
+  adSets         AdSet[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model AdSet {
+  id          String     @id @default(cuid())
+  campaignId  String
+  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  metaAdSetId String?
+  name        String
+  targeting   String // JSON with targeting parameters
+  creatives   Creative[]
+}
+
+model Creative {
+  id           String   @id @default(cuid())
+  adSetId      String
+  adSet        AdSet    @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+  metaAdId     String?
+  mediaType    String   @default("image") // "image" | "video"
+  imageUrl     String? // Image URL (null for video creatives)
+  videoUrl     String? // Video URL (null for image creatives)
+  thumbnailUrl String? // Video thumbnail
+  metaVideoId  String? // Meta video ID after upload
+  headline     String
+  primaryText  String
+  callToAction String
+  status       String   @default("GENERATED") // GENERATED, EDITED, APPROVED, PUBLISHED
+  createdAt    DateTime @default(now())
+}
+
+model CreativeBatch {
+  id          String              @id @default(cuid())
+  clientId    String
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  strategyId  String
+  strategy    Strategy            @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  weeklyCount Int // Confirmed number of creatives per week
+  startDate   DateTime // User-selected start date
+  status      String              @default("PENDING") // PENDING, GENERATING, COMPLETED, FAILED
+  creatives   GeneratedCreative[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model GeneratedCreative {
+  id                     String            @id @default(cuid())
+  batchId                String? // Optional — null for manual uploads
+  batch                  CreativeBatch?    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  clientId               String? // Direct client link for manual creatives (batch-less)
+  client                 Client?           @relation("ManualCreatives", fields: [clientId], references: [id], onDelete: Cascade)
+  pillar                 String            @default("") // Content pillar assignment
+  platform               String            @default("Instagram") // Target platform
+  format                 String            @default("Single Image Ad") // Single Image, Carousel, Video, Story, Reel
+  adFormatId             String? // Reference to AdFormat knowledge base
+  adFormat               AdFormat?         @relation(fields: [adFormatId], references: [id])
+  trendResearchId        String? // Reference to trend research used
+  trendResearch          TrendResearch?    @relation(fields: [trendResearchId], references: [id])
+  // Source tracking
+  source                 String            @default("ai_generated") // "manual" | "ai_generated"
+  uploadedBy             String? // userId for manual uploads
+  uploadedAt             DateTime? // When manually uploaded
+  notes                  String? // User notes about this creative
+  tags                   String            @default("[]") // JSON: string[] — user tags
+  // Media type & image fields
+  mediaType              String            @default("image") // "image" | "video"
+  imageUrl               String? // Generated or uploaded image URL
+  imagePrompt            String            @default("") // Image generation prompt (empty for manual)
+  nanoBananaTaskId       String? // Nano Banana task ID for tracking
+  imageSource            String            @default("nanobanana") // "nanobanana" | "product_catalog" | "manual"
+  productId              String? // Reference to Product (for e-commerce creatives)
+  product                Product?          @relation(fields: [productId], references: [id])
+  // Video fields
+  videoUrl               String? // Video URL (from upload or cloud import)
+  thumbnailUrl           String? // Video thumbnail image
+  videoDuration          Int? // Duration in seconds
+  videoResolution        String? // e.g. "1080x1920"
+  videoCodec             String? // e.g. "h264"
+  videoFileSize          Int? // File size in bytes
+  videoSource            String? // "upload" | "google_drive" | "dropbox"
+  videoAnalysis          Json? // AI analysis result (brand-fit, hook strength, etc.)
+  videoUploadId          String? // Reference to VideoUpload
+  videoUpload            VideoUpload?      @relation(fields: [videoUploadId], references: [id])
+  // Text fields
+  headline               String            @default("")
+  primaryText            String            @default("")
+  description            String            @default("") // Ad description (carousel cards, link ads)
+  callToAction           String            @default("")
+  // Link fields (Meta Ad requirements)
+  websiteUrl             String            @default("") // Landing page / destination URL
+  displayLink            String            @default("") // Optional vanity URL shown in ad
+  performanceFeedback    String? // JSON: AI notes on performance patterns used
+  // A-Level Media Buyer fields
+  hypothesis             String? // AI hypothesis for this creative
+  hypothesisResult       String? // CONFIRMED / REJECTED / INCONCLUSIVE
+  hypothesisLearning     String? // What was learned from this test
+  funnelStage            String? // TOFU / MOFU / BOFU
+  campaignType           String? // AI-classified: retargeting, prospecting, traffic, conversion, awareness
+  campaignTypeConfidence Int? // 0-100 confidence score for the campaign type classification
+  campaignTypeReasoning  String? // AI reasoning for the campaign type (German)
+  aiConfidence           Int? // 0-100, how confident the AI was
+  metaAdId               String? // External Meta Ad ID (after publish)
+  scheduledDate          DateTime? // Planned posting date (null = unscheduled)
+  status                 String            @default("GENERATED") // LEGACY — use lifecycle/approval/upload status
+  // ── Lifecycle System (Phase 1) ──
+  lifecycleStatus        String            @default("draft")
+  // Values: draft, internal_review, awaiting_client_approval, approved,
+  //         scheduled, queued_for_upload, uploaded, live, analyzing,
+  //         iteration_suggested, archived
+  approvalStatus         String            @default("not_requested")
+  // Values: not_requested, pending_client, approved, changes_requested, overdue
+  uploadStatus           String            @default("not_scheduled")
+  // Values: not_scheduled, scheduled, waiting_for_approval,
+  //         ready_for_publish, published, failed
+  approvalRequestedAt    DateTime?
+  approvalDeadline       DateTime?
+  approvalRespondedAt    DateTime?
+  approvalRequestedBy    String? // userId who requested approval
+  approvedAt             DateTime?
+  approvedBy             String? // userId or email who approved
+  explanation            String? // AI-generated "why this creative" for client portal
+  // Client feedback (qualitative feedback loop)
+  clientRating           String? // "up" | "down" | null
+  clientRatingNote       String? // Optional reason for rating
+  clientRatedAt          DateTime?
+  // Relations
+  comments               CreativeComment[]
+  adPerformances         AdPerformance[]
+  createdAt              DateTime          @default(now())
+}
+
+// ── Creative Comments (Approval Workflow) ──
+
+model CreativeComment {
+  id          String            @id @default(cuid())
+  creativeId  String
+  creative    GeneratedCreative @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+  userId      String? // Agency user ID
+  portalToken String? // Client portal token (if from client)
+  authorName  String // Display name
+  authorType  String            @default("agency") // "agency" | "client" | "system"
+  content     String
+  createdAt   DateTime          @default(now())
+}
+
+// ── Landing Page Catalog (Products, Services, Portfolio, etc.) ──
+
+model Product {
+  id             String              @id @default(cuid())
+  clientId       String
+  client         Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  price          Float?
+  currency       String              @default("EUR")
+  imageUrl       String? // Original image URL from website
+  storedImageUrl String? // Downloaded copy in Vercel Blob
+  productUrl     String // Source URL on client's website
+  category       String?
+  sku            String?
+  pageType       String              @default("PRODUCT") // PRODUCT | SERVICE | PORTFOLIO | PRICING | CONTACT | ABOUT | FEATURE | LANDING | OTHER
+  inStock        Boolean             @default(true)
+  isActive       Boolean             @default(true)
+  isBestseller   Boolean             @default(false)
+  totalAdSpend   Float               @default(0)
+  totalRoas      Float               @default(0)
+  adCount        Int                 @default(0)
+  lastSeen       DateTime            @default(now())
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  creatives      GeneratedCreative[]
+
+  @@unique([clientId, productUrl])
+  @@index([clientId, isActive])
+  @@index([clientId, pageType])
+}
+
+model ActiveOffer {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type        String // "percentage_discount", "fixed_discount", "free_shipping", "bundle", "bogo", "gift_with_purchase"
+  value       String // e.g. "30%", "10€", "Gratis Versand"
+  description String // Full offer description
+  productIds  String    @default("[]") // JSON: string[] — specific product IDs, empty = all products
+  validFrom   DateTime
+  validUntil  DateTime?
+  isActive    Boolean   @default(true)
+  source      String    @default("manual") // "manual", "shopify_sync", "meta_sync"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([clientId, isActive])
+}
+
+// ── Knowledge Base: Meta Ad Formats (Image + Video) ──
+
+model AdFormat {
+  id                  String              @id @default(cuid())
+  name                String              @unique // "Single Image Ad", "Carousel Ad", "Reel Video", etc.
+  description         String // Strategic description and use cases
+  mediaType           String              @default("image") // "image" | "video" | "both"
+  aspectRatios        String // JSON: ["1:1", "4:5", "9:16"]
+  resolutions         String // JSON: ["1080x1080", "1080x1350", "1080x1920"]
+  fileTypes           String // JSON: ["JPG", "PNG"] or ["MP4", "MOV"]
+  maxFileSizeMb       Int // e.g. 30 for images, 4096 for videos
+  primaryTextMaxChars Int // e.g. 125
+  headlineMaxChars    Int // e.g. 40
+  minImages           Int                 @default(1)
+  maxImages           Int                 @default(1)
+  // Video-specific fields
+  videoDurationMin    Int? // Min duration in seconds (e.g. 3 for Reels)
+  videoDurationMax    Int? // Max duration in seconds (e.g. 90 for Reels)
+  videoAspectRatios   String? // JSON: ["9:16", "1:1"] — preferred video ratios
+  audioRequired       Boolean             @default(false) // Whether audio is required (e.g. Reels)
+  placements          String // JSON: supported placements
+  recommendations     String // JSON: industry/goal recommendations
+  examples            String? // JSON: branchen-specific examples
+  isActive            Boolean             @default(true)
+  creatives           GeneratedCreative[]
+  createdAt           DateTime            @default(now())
+}
+
+// ── Trend Research (Manus Web-Recherche vor Creative-Erstellung) ──
+
+model TrendResearch {
+  id          String              @id @default(cuid())
+  clientId    String
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  industry    String // Industry searched for
+  searchQuery String // What was searched
+  findings    String // JSON: array of trend findings
+  hooks       String // JSON: array of hook ideas
+  newsItems   String // JSON: relevant news/events
+  manusTaskId String? // Manus task ID
+  status      String              @default("PENDING") // PENDING, GENERATING, COMPLETED, FAILED
+  creatives   GeneratedCreative[]
+  createdAt   DateTime            @default(now())
+
+  @@index([clientId])
+}
+
+// ── Ad Performance Metrics (from Ads Manager) ──
+
+model AdPerformance {
+  id                  String            @id @default(cuid())
+  creativeId          String
+  creative            GeneratedCreative @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+  clientId            String
+  client              Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  metaAdId            String? // External Meta Ad ID
+  impressions         Int               @default(0)
+  clicks              Int               @default(0)
+  spend               Float             @default(0)
+  ctr                 Float             @default(0) // Click-through rate
+  cpc                 Float             @default(0) // Cost per click
+  cpm                 Float             @default(0) // Cost per 1000 impressions
+  roas                Float             @default(0) // Return on ad spend
+  conversions         Int               @default(0)
+  thumbStopRate       Float             @default(0) // Hook rate (3s views / impressions)
+  // Extended metrics for A-Level Media Buyer brain
+  holdRate            Float? // ThruPlays / Impressions
+  landingPageViews    Int? // For CTR vs. LPV gap analysis
+  outboundClicks      Int? // Real clicks to website
+  qualityRanking      String? // ABOVE_AVERAGE / AVERAGE / BELOW_AVERAGE (Meta)
+  engagementRanking   String? // Meta engagement rate ranking
+  conversionRanking   String? // Meta conversion rate ranking
+  video3sViews        Int? // 3-second video views
+  videoThruplay       Int? // ThruPlay views
+  videoCompletionRate Float? // % who watched to end (thruplay / impressions)
+  videoAvgWatchTime   Int? // Average watch duration in seconds
+  reach               Int? // Unique people reached
+  frequency           Float? // Average ad frequency
+  placement           String? // feed, stories, reels, marketplace
+  device              String? // mobile, desktop
+  ageGender           String? // JSON breakdown by age/gender
+  revenue             Float             @default(0) // Conversion value / revenue
+  dateRange           String // "2026-03-01_2026-03-15"
+  importedAt          DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([clientId])
+  @@index([creativeId])
+}
+
+// ── Video Uploads ──
+
+model VideoUpload {
+  id             String              @id @default(cuid())
+  clientId       String
+  client         Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId       String
+  originalName   String // Original filename
+  blobUrl        String // Vercel Blob storage URL
+  thumbnailUrl   String? // Auto-generated thumbnail
+  duration       Int? // Duration in seconds
+  resolution     String? // e.g. "1080x1920"
+  codec          String? // e.g. "h264"
+  fps            Int? // Frames per second
+  fileSize       Int // File size in bytes
+  mimeType       String // e.g. "video/mp4"
+  source         String              @default("upload") // "upload" | "google_drive" | "dropbox"
+  sourceUrl      String? // Original URL for cloud imports
+  status         String              @default("processing") // "processing" | "ready" | "failed" | "analyzing"
+  analysisResult Json? // AI analysis: { brandFitScore, hookStrength, description, suggestions, ... }
+  analysisStatus String? // "pending" | "analyzing" | "completed" | "failed"
+  creatives      GeneratedCreative[] // Creatives using this video
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([clientId])
+  @@index([agencyId])
+  @@index([status])
+}
+
+// ── Client Portal Access (Whitelabel) ──
+
+model ClientPortalAccess {
+  id           String       @id @default(cuid())
+  clientId     String       @unique
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  token        String       @unique @default(cuid())
+  subdomain    String?      @unique // e.g. "kundenname-agenturname" → kundenname-agenturname.zovany.app
+  passwordHash String? // Legacy, kept for backward compat
+  email        String? // Legacy, kept for backward compat
+  isActive     Boolean      @default(true)
+  users        PortalUser[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model PortalUser {
+  id             String             @id @default(cuid())
+  portalAccessId String
+  portalAccess   ClientPortalAccess @relation(fields: [portalAccessId], references: [id], onDelete: Cascade)
+  email          String
+  name           String?
+  passwordHash   String?
+  status         String             @default("invited") // "invited" | "active"
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([portalAccessId, email])
+}
+
+// ── Global Brain: Aggregated cross-agency insights ──
+
+model GlobalInsight {
+  id         String   @id @default(cuid())
+  industry   String? // null = cross-industry global insight
+  category   String // format_performance, pillar_performance, cta_effectiveness, creative_pattern
+  insight    String // Compressed insight text
+  metrics    Json // { avgCtr, avgRoas, avgThumbStopRate, topFormats, etc. }
+  sampleSize Int      @default(0)
+  confidence Float    @default(0) // 0.0-1.0, based on sample size
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([industry, category])
+  @@index([industry])
+}
+
+// ── Client Brain Summary: Compressed per-client context ──
+
+model ClientBrainSummary {
+  id                 String   @id @default(cuid())
+  clientId           String   @unique
+  client             Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  performanceSummary String   @default("") // Compressed performance insights
+  creativeLearnings  String   @default("") // What works for this client
+  audienceInsights   String   @default("") // Audience learnings
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+// ── Multi-Layer Intelligence System ──
+
+model GlobalBrain {
+  id        String   @id @default(cuid())
+  version   Int      @default(1)
+  data      String // JSON: { topHooks, winningPatterns, generalInsights, adFormats }
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model IndustryBrain {
+  id           String        @id @default(cuid())
+  industryKey  String        @unique // e.g. "ecommerce", "saas", "fitness", "fashion"
+  label        String // e.g. "E-Commerce", "SaaS", "Fitness"
+  data         String // JSON: { commonHooks, commonOffers, visualPatterns, creativeStructures, benchmarks }
+  clientBrains ClientBrain[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model ClientBrain {
+  id                    String         @id @default(cuid())
+  clientId              String         @unique
+  client                Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  industryBrainId       String?
+  industryBrain         IndustryBrain? @relation(fields: [industryBrainId], references: [id])
+  // Core identity (from onboarding + analysis)
+  coreOffer             String         @default("")
+  tone                  String         @default("")
+  visualDirection       String         @default("")
+  positioning           String         @default("")
+  // Structured learnings (JSON arrays — evolve over time)
+  contentPillars        String         @default("[]") // JSON: string[]
+  creativeAngles        String         @default("[]") // JSON: string[]
+  topHooks              String         @default("[]") // JSON: string[]
+  winningPatterns       String         @default("[]") // JSON: string[]
+  losingPatterns        String         @default("[]") // JSON: string[]
+  // Audience & product intelligence
+  audienceInsights      String         @default("")
+  productInsights       String         @default("")
+  targetAudience        String         @default("")
+  // Strategic memory
+  strategicInsights     String         @default("[]") // JSON: BrainLearning[] (with confidence scoring)
+  // A/B Test Memory — tracks tested hypotheses and results
+  testMemory            String         @default("[]") // JSON: ABTestMemoryEntry[]
+  // Cold storage for decayed learnings (confidence dropped below threshold)
+  coldLearnings         String         @default("{}") // JSON: { topHooks: BrainLearning[], winningPatterns: BrainLearning[], ... }
+  // Schema version for migration of array format (1=string[], 2=BrainLearning[])
+  brainSchemaVersion    Int            @default(1)
+  // Compressed context (from document pipeline)
+  compressedContext     String         @default("")
+  // Enrichment audit trail
+  enrichmentLog         String         @default("[]") // JSON: { date, source, summary }[]
+  enrichmentCount       Int            @default(0)
+  // ── Memory Foam System (tiered compressed memory) ──
+  hotMemory             String         @default("") // <500 tokens: current state, active patterns (refreshed every brain cycle)
+  warmMemory            String         @default("") // <1500 tokens: proven patterns, audience model (refreshed weekly)
+  coldMemory            String         @default("") // <500 tokens: historical learnings, seasonal patterns (refreshed monthly)
+  lastHotCompressionAt  DateTime?
+  lastWarmCompressionAt DateTime?
+  lastColdCompressionAt DateTime?
+  compressionVersion    Int            @default(0)
+  // Metadata
+  lastEnrichedAt        DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+}
+
+// ── AI Decision Log: All autonomous KI decisions ──
+
+model AiDecisionLog {
+  id              String    @id @default(cuid())
+  clientId        String
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  actionType      String // PAUSE_AD, SCALE_BUDGET, GENERATE_CREATIVE, DUPLICATE_ADSET, TREND_CREATIVE
+  targetId        String? // Ad ID, Creative ID, AdSet ID etc.
+  reasoning       String // Why the AI made this decision
+  metricsSnapshot Json // Metrics that triggered the decision
+  confidenceScore Int       @default(50) // 0-100
+  reversible      Boolean   @default(true)
+  reversedAt      DateTime? // If the agency reversed this action
+  expectedOutcome String? // What the AI expects to happen
+  actualOutcome   String? // Filled after 7 days
+  createdAt       DateTime  @default(now())
+
+  @@index([clientId])
+  @@index([actionType])
+}
+
+// ── Daily Reports: Proactive AI standup reports ──
+
+model DailyReport {
+  id            String   @id @default(cuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date          DateTime // Report date
+  content       String // AI-generated report text
+  reportType    String   @default("STANDUP") // STANDUP, WEEKLY
+  keyMetrics    Json? // { spend, roas, ctr, conversions, etc. }
+  decisionsMade Int      @default(0) // Number of AI decisions that day
+  generatedAt   DateTime @default(now())
+
+  @@unique([clientId, date, reportType])
+  @@index([clientId])
+}
+
+// ── Weekly Insights: AI-generated weekly summaries ──
+
+model WeeklyInsight {
+  id                String   @id @default(cuid())
+  clientId          String
+  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  weekStart         DateTime
+  weekEnd           DateTime
+  topPerformerId    String? // Best creative ID
+  worstPerformerId  String? // Worst creative ID
+  roasAvg           Float    @default(0)
+  cpaAvg            Float    @default(0)
+  ctrAvg            Float    @default(0)
+  totalSpend        Float    @default(0)
+  totalConversions  Int      @default(0)
+  keyLearnings      String? // AI-generated learnings text
+  recommendations   String? // AI-generated recommendations
+  hypothesisResults Json? // JSON: results of tested hypotheses
+  generatedAt       DateTime @default(now())
+
+  @@unique([clientId, weekStart])
+  @@index([clientId])
+}
+
+// ── Brain Orchestrator: AI-driven autonomous cycle log ──
+
+model BrainCycleLog {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  cycleNumber   Int       @default(0) // Sequential cycle counter per client
+  status        String    @default("RUNNING") // RUNNING, COMPLETED, FAILED
+  trigger       String    @default("SCHEDULED") // SCHEDULED, MANUAL, WEBHOOK
+  // AI Analysis & Decision
+  stateAnalysis String? // AI's analysis of current client state
+  decisions     Json? // Array of decisions: [{action, reasoning, priority, executed}]
+  actionsLog    Json? // Array of action results: [{action, success, error, duration}]
+  // Context metrics at time of cycle
+  activeAds     Int       @default(0)
+  totalSpend24h Float     @default(0)
+  avgRoas       Float     @default(0)
+  fatigueCount  Int       @default(0) // Ads with fatigue detected
+  // Timing
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
+  durationMs    Int? // Total cycle duration
+  nextCycleAt   DateTime? // AI-decided next check time
+
+  @@index([clientId])
+  @@index([status])
+}
+
+// ── Brain Action Queue: Approval-first action system ──
+
+model BrainAction {
+  id              String    @id @default(cuid())
+  clientId        String
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  brainCycleId    String? // Which brain cycle created this action
+  // Action definition
+  actionType      String // PAUSE_AD, SCALE_BUDGET, DEPLOY_CAMPAIGN, DUPLICATE_ADSET, ACTIVATE_AD, DEPLOY_CREATIVE
+  targetType      String // AD, ADSET, CAMPAIGN, CREATIVE
+  targetId        String? // Meta object ID or internal ID
+  targetName      String? // Human-readable name of the target
+  // Brain reasoning
+  reasoning       String // Why the brain recommends this action
+  dataBasis       String? // JSON: metrics/data that triggered this recommendation
+  expectedEffect  String? // What the brain expects to happen
+  riskLevel       String    @default("MEDIUM") // LOW, MEDIUM, HIGH
+  confidenceScore Int       @default(50) // 0-100
+  priority        String    @default("MEDIUM") // HIGH, MEDIUM, LOW
+  // Proposed change
+  proposedChange  String? // JSON: { field, from, to } — what exactly changes
+  // Status lifecycle
+  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED, EXECUTING, EXECUTED, FAILED, REVERTED
+  approvedBy      String? // User ID who approved
+  approvedAt      DateTime?
+  rejectedBy      String?
+  rejectedAt      DateTime?
+  rejectedReason  String?
+  executedAt      DateTime?
+  executionResult String? // JSON: Meta API response or error
+  revertedAt      DateTime?
+  revertReason    String?
+  // Auto-approve
+  autoApproved    Boolean   @default(false)
+  autoApproveRule String? // Which rule triggered auto-approval
+  // Timestamps
+  expiresAt       DateTime? // Action becomes stale after this
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([clientId])
+  @@index([status])
+  @@index([actionType])
+  @@index([riskLevel])
+  @@index([createdAt])
+}
+
+// ── Autonomy Settings: Per-client configuration ──
+
+model AutonomySettings {
+  id                     String   @id @default(cuid())
+  clientId               String   @unique
+  client                 Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  // Autonomy mode
+  mode                   String   @default("MANUAL") // MANUAL, SEMI_AUTO, CONTROLLED_AUTO
+  // Per-action auto-approve rules
+  autoApprovePauseAd     Boolean  @default(false) // Low-risk: pause fatigued ads
+  autoApproveActivateAd  Boolean  @default(false) // Medium-risk: reactivate ads
+  autoApproveScaleBudget Boolean  @default(false) // Medium-risk: budget changes within cap
+  autoApproveDuplicate   Boolean  @default(false) // Medium-risk: duplicate top performers
+  autoApproveDeploy      Boolean  @default(false) // High-risk: deploy new campaigns
+  autoApproveCreative    Boolean  @default(false) // Medium-risk: deploy new creatives
+  // Caps
+  maxDailyActions        Int      @default(10) // Max actions per day total
+  maxDailyPauses         Int      @default(5) // Max pause actions per day
+  maxDailyScales         Int      @default(3) // Max scale actions per day
+  maxDailyDeploys        Int      @default(2) // Max deploys per day
+  maxBudgetIncreasePct   Int      @default(20) // Max budget increase in percent
+  maxDailyBudgetEur      Float    @default(100) // Max daily budget in EUR
+  // Kill switch
+  brainEnabled           Boolean  @default(true) // Master switch for brain activity
+  metaWritesEnabled      Boolean  @default(false) // Master switch for Meta writes
+  // Timestamps
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+// ── Meta Audit Log: All Meta API interactions ──
+
+model MetaAuditLog {
+  id             String   @id @default(cuid())
+  action         String // CAMPAIGN_CREATE, AD_PAUSE, PERFORMANCE_SYNC, etc.
+  source         String // USER_MANUAL, BRAIN_AUTONOMOUS, API_DIRECT, SYSTEM
+  clientId       String
+  agencyId       String?
+  userId         String?
+  targetId       String? // Meta object ID (campaign, ad, adset)
+  details        String? // JSON: additional context
+  success        Boolean  @default(false)
+  errorMessage   String?
+  metaResponseId String? // Meta API response ID if available
+  blocked        Boolean  @default(false) // Was this action blocked by safety layer?
+  blockReason    String? // Why it was blocked
+  createdAt      DateTime @default(now())
+
+  @@index([clientId])
+  @@index([action])
+  @@index([source])
+  @@index([createdAt])
+}
+
+// Tracks every real HTTP request to Meta Marketing API (not planned/local actions)
+model MetaApiCall {
+  id              String   @id @default(cuid())
+  createdAt       DateTime @default(now())
+  agencyId        String?
+  clientId        String?
+  adAccountId     String?
+  endpoint        String // URL path, e.g. "act_123/campaigns"
+  method          String // GET, POST
+  callType        String // "read" | "write"
+  source          String // "campaign_publish" | "insights" | "sync" | "dashboard" | "brain_autonomous" | "approval" | "unknown"
+  success         Boolean  @default(true)
+  httpStatus      Int?
+  errorCode       String?
+  errorMessage    String?
+  durationMs      Int?
+  requestId       String? // Meta x-fb-trace-id
+  permissionState String? // "ads_read_only" | "ads_management"
+  environment     String   @default("production")
+
+  @@index([createdAt])
+  @@index([clientId])
+  @@index([agencyId])
+  @@index([source])
+  @@index([success])
+  @@index([adAccountId])
+}
+
+// ── AI Usage Tracking ──
+
+model AiUsageLog {
+  id               String   @id @default(cuid())
+  clientId         String
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId         String
+  agency           Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  provider         String // "gemini" | "manus" | "nanobanana"
+  operationType    String // "styleguide" | "strategy" | "ad_texts" | etc.
+  inputTokens      Int?
+  outputTokens     Int?
+  totalTokens      Int?
+  cacheReadTokens  Int? // Claude: aus dem Prompt-Cache gelesene Tokens
+  cacheWriteTokens Int? // Claude: in den Prompt-Cache geschriebene Tokens
+  imageCount       Int?
+  taskCount        Int?
+  costCents        Int      @default(0)
+  durationMs       Int?
+  success          Boolean  @default(true)
+  errorMessage     String?
+  createdAt        DateTime @default(now())
+
+  @@index([clientId])
+  @@index([agencyId])
+  @@index([createdAt])
+}
+
+model AiUsageMonthlyClient {
+  id                String   @id @default(cuid())
+  clientId          String
+  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId          String
+  agency            Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  year              Int
+  month             Int
+  geminiTokens      Int      @default(0)
+  geminiCostCents   Int      @default(0)
+  geminiCallCount   Int      @default(0)
+  manusTaskCount    Int      @default(0)
+  manusCostCents    Int      @default(0)
+  nanoBananaImages  Int      @default(0)
+  nanobanaCostCents Int      @default(0)
+  claudeTokens      Int      @default(0)
+  claudeCostCents   Int      @default(0)
+  claudeCallCount   Int      @default(0)
+  totalCostCents    Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([clientId, year, month])
+  @@index([agencyId, year, month])
+}
+
+model AiUsageMonthlyAgency {
+  id                String    @id @default(cuid())
+  agencyId          String
+  agency            Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  year              Int
+  month             Int
+  geminiTokens      Int       @default(0)
+  geminiCostCents   Int       @default(0)
+  geminiCallCount   Int       @default(0)
+  manusTaskCount    Int       @default(0)
+  manusCostCents    Int       @default(0)
+  nanoBananaImages  Int       @default(0)
+  nanobanaCostCents Int       @default(0)
+  claudeTokens      Int       @default(0)
+  claudeCostCents   Int       @default(0)
+  claudeCallCount   Int       @default(0)
+  totalCostCents    Int       @default(0)
+  clientCount       Int       @default(0)
+  stripeInvoiceId   String?
+  billedAt          DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([agencyId, year, month])
+}
+
+model BalanceTransaction {
+  id                String   @id @default(cuid())
+  agencyId          String
+  agency            Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  type              String // "TOPUP" | "DEBIT" | "REFUND"
+  amountCents       Int // positive for TOPUP/REFUND, negative for DEBIT
+  balanceAfter      Int // balance after this transaction
+  description       String // e.g. "KI-Markenanalyse für ClientName"
+  stripePaymentId   String? // Stripe payment intent ID
+  relatedUsageLogId String? // Reference to AiUsageLog
+  createdAt         DateTime @default(now())
+
+  @@index([agencyId])
+  @@index([createdAt])
+}
+
+// Tracks Manus tasks that outlive the inline polling window (>12 min).
+// A cron job picks these up and polls until completion.
+model PendingManusTask {
+  id             String    @id @default(cuid())
+  manusTaskId    String    @unique // Manus API task_id
+  clientId       String
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  operationType  String // "styleguide" | "strategy" | "competitor" | "trend_research"
+  targetRecordId String? // ID of the Styleguide/Strategy/etc. record to update
+  prompt         String?   @db.Text // Original prompt (for debugging)
+  status         String    @default("POLLING") // "POLLING" | "COMPLETED" | "FAILED"
+  attempts       Int       @default(0)
+  lastPolledAt   DateTime?
+  completedAt    DateTime?
+  error          String?
+  createdAt      DateTime  @default(now())
+
+  @@index([status])
+  @@index([clientId])
+}
+
+// ── A/B Testing: Automated split tests ──
+
+model ABTest {
+  id              String    @id @default(cuid())
+  clientId        String
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  hypothesis      String // What we're testing
+  variantAId      String // GeneratedCreative ID for variant A
+  variantBId      String // GeneratedCreative ID for variant B
+  metricToTrack   String // "CTR" | "ROAS" | "CPA" | "CPM"
+  status          String    @default("PENDING") // PENDING, RUNNING, COMPLETED, CANCELLED
+  winnerId        String? // ID of the winning creative
+  confidenceLevel Float? // Statistical confidence (0-1)
+  metaAdSetAId    String? // Meta AdSet ID for variant A
+  metaAdSetBId    String? // Meta AdSet ID for variant B
+  dailyBudget     Float     @default(20) // Daily budget per variant in EUR
+  startDate       DateTime?
+  endDate         DateTime?
+  minRunDays      Int       @default(7) // Minimum days before evaluation
+  results         String? // JSON: detailed results
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([clientId])
+  @@index([status])
+}
+
+model AgencyNote {
+  id                String   @id @default(cuid())
+  clientId          String
+  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  context           String // "ANALYSIS" | "STRATEGY" | "CREATIVES" | "REPORTING"
+  targetId          String? // Optional: specific creative, strategy, or batch ID
+  content           String   @db.Text
+  aiGenerated       Boolean  @default(false)
+  createdById       String // User ID of the agency user
+  isVisibleToClient Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([clientId])
+  @@index([clientId, context])
+}
+
+// ── Subscription History ──
+
+model Subscription {
+  id                   String           @id @default(cuid())
+  agencyId             String
+  agency               Agency           @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  stripeSubscriptionId String?
+  stripePriceId        String?
+  plan                 SubscriptionPlan
+  status               String           @default("active") // active, canceled, past_due, trialing
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  canceledAt           DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([agencyId])
+  @@index([stripeSubscriptionId])
+}
+
+// ── Admin Backend ──
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  admin      User     @relation(fields: [adminId], references: [id])
+  action     String // BALANCE_ADJUST, AGENCY_EDIT, CONTACT_CREATE, etc.
+  targetType String // AGENCY, CLIENT, CONTACT, CAMPAIGN
+  targetId   String?
+  details    String? // JSON
+  createdAt  DateTime @default(now())
+
+  @@index([adminId, createdAt])
+  @@index([targetType, targetId])
+}
+
+// ── Agency Activity Log (admin-side observability of what agencies do) ──
+//
+// Captures high-level actions agencies/users take inside the dashboard.
+// Used by /admin/agencies/[id]/activity for timeline + funnel state.
+// Lightweight + generic — Meta-specific events still go in MetaAuditLog,
+// AI calls in AiUsageLog. This table is for "what did the user just do".
+model AgencyActivityLog {
+  id        String   @id @default(cuid())
+  agencyId  String
+  userId    String?
+  clientId  String? // optional — many actions are client-scoped
+  type      String // CLIENT_CREATE, CRAWL_START, CRAWL_COMPLETE, STRATEGY_GENERATE,
+  // CREATIVE_GENERATE, CREATIVE_APPROVE, CREATIVE_DEPLOY,
+  // META_CONNECT, PAGE_VIEW, FEATURE_USE
+  surface   String? // dashboard area: "creatives" | "calendar" | "settings" | ...
+  metadata  String? // JSON — small payload (e.g. {url, count, error})
+  createdAt DateTime @default(now())
+
+  @@index([agencyId, createdAt])
+  @@index([clientId, createdAt])
+  @@index([type, createdAt])
+}
+
+// ── Audience / Email Marketing ──
+
+model Contact {
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  firstName          String?
+  lastName           String?
+  company            String?
+  contactType        String              @default("lead") // customer, lead, newsletter, beta, waitlist
+  source             String? // agency_account, landingpage_newsletter, beta_signup, etc.
+  tags               String? // JSON array
+  status             String              @default("active") // active, unsubscribed, bounced
+  marketingConsent   Boolean             @default(false)
+  consentTimestamp   DateTime?
+  consentSource      String?
+  unsubscribedAt     DateTime?
+  emailVerified      Boolean             @default(false)
+  verificationToken  String?             @unique
+  verificationSentAt DateTime?
+  agencyId           String?
+  agency             Agency?             @relation(fields: [agencyId], references: [id])
+  notes              String?
+  lists              ContactListMember[]
+  formSubmissions    FormSubmission[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([contactType])
+  @@index([source])
+  @@index([status])
+}
+
+model ContactList {
+  id          String              @id @default(cuid())
+  name        String
+  description String?
+  listType    String              @default("static") // static, dynamic
+  filterRules String? // JSON for dynamic segment rules
+  members     ContactListMember[]
+  campaigns   EmailCampaign[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model ContactListMember {
+  id        String      @id @default(cuid())
+  contactId String
+  contact   Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  listId    String
+  list      ContactList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  addedAt   DateTime    @default(now())
+
+  @@unique([contactId, listId])
+}
+
+model EmailCampaign {
+  id             String       @id @default(cuid())
+  name           String
+  subject        String?
+  previewText    String?
+  content        String?      @db.Text
+  listId         String?
+  list           ContactList? @relation(fields: [listId], references: [id])
+  status         String       @default("draft") // draft, scheduled, sending, sent, failed
+  recipientCount Int          @default(0)
+  scheduledAt    DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model FormSubmission {
+  id         String   @id @default(cuid())
+  formSource String // newsletter_footer, beta_signup, waitlist_form, popup_form
+  email      String
+  name       String?
+  data       String? // JSON extra fields
+  contactId  String?
+  contact    Contact? @relation(fields: [contactId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([formSource, createdAt])
+}
+
+// ── DSGVO / GDPR Request Management ──
+
+enum GdprRequestType {
+  AUSKUNFT // Art. 15 — Right of access
+  BERICHTIGUNG // Art. 16 — Right to rectification
+  LOESCHUNG // Art. 17 — Right to erasure
+  EINSCHRAENKUNG // Art. 18 — Right to restriction
+  DATENEXPORT // Art. 20 — Right to data portability
+  WIDERSPRUCH // Art. 21 — Right to object
+}
+
+enum GdprRequestStatus {
+  OFFEN // Newly received
+  IN_BEARBEITUNG // Being processed
+  ERLEDIGT // Completed
+  ABGELEHNT // Rejected (with reason)
+}
+
+model GdprRequest {
+  id             String            @id @default(cuid())
+  type           GdprRequestType
+  status         GdprRequestStatus @default(OFFEN)
+  requesterEmail String
+  requesterName  String?
+  agencyId       String?
+  agency         Agency?           @relation(fields: [agencyId], references: [id])
+  userId         String?
+  user           User?             @relation(fields: [userId], references: [id])
+  description    String? // Free-text description from requester
+  internalNotes  String? // Admin-only notes
+  responseText   String? // Response sent to requester
+  dueDate        DateTime // Legal deadline (30 days from receipt)
+  completedAt    DateTime?
+  completedById  String?
+  completedBy    User?             @relation("GdprCompletedBy", fields: [completedById], references: [id])
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([status, dueDate])
+  @@index([requesterEmail])
+  @@index([agencyId])
+}
+
+// ── Privacy Settings ──
+
+model PrivacySettings {
+  id                      String    @id @default(cuid())
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  marketingEmails         Boolean   @default(true)
+  productUpdateEmails     Boolean   @default(true)
+  securityAlertEmails     Boolean   @default(true)
+  aiDataProcessingConsent Boolean   @default(true)
+  consentUpdatedAt        DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+}
+
+// ── Brain Chat System ──
+
+model BrainConversation {
+  id                String         @id @default(cuid())
+  clientId          String
+  client            Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId            String
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode              String // general, strategy, creative, performance, report, insights
+  title             String? // Auto-generated from first message
+  // Aggregated stats
+  totalInputTokens  Int            @default(0)
+  totalOutputTokens Int            @default(0)
+  totalCreditsUsed  Int            @default(0)
+  messageCount      Int            @default(0)
+  // Timestamps
+  lastMessageAt     DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  messages          BrainMessage[]
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([clientId, mode])
+}
+
+model BrainMessage {
+  id             String            @id @default(cuid())
+  conversationId String
+  conversation   BrainConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user, assistant, system
+  content        String // Message text
+  // Token tracking per message
+  inputTokens    Int               @default(0)
+  outputTokens   Int               @default(0)
+  creditsUsed    Int               @default(0)
+  // Metadata
+  mode           String? // Mode at time of message (can change mid-conversation)
+  contextSources String? // JSON: which sources were used ["brain", "strategy", "products", "performance"]
+  createdAt      DateTime          @default(now())
+
+  @@index([conversationId])
+  @@index([conversationId, createdAt])
+}
+
+model AIReportRun {
+  id               String   @id @default(cuid())
+  clientId         String
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId         String
+  timeRange        String? // "7d", "30d", "90d", "all"
+  reportJson       String // JSON: AIReport
+  insightsSnapshot String? // JSON: StrategicInsight[] used as input
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  creditsUsed      Int      @default(0)
+  generatedAt      DateTime @default(now())
+
+  @@index([clientId])
+  @@index([clientId, generatedAt])
+}
+
+model StrategicInsightRun {
+  id           String   @id @default(cuid())
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId     String
+  timeRange    String? // e.g. "7d", "30d", "all"
+  insightsJson String // JSON: StrategicInsight[]
+  insightCount Int      @default(0)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  creditsUsed  Int      @default(0)
+  generatedAt  DateTime @default(now())
+
+  @@index([clientId])
+  @@index([clientId, generatedAt])
+}
+
+model LoginActivity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress String?
+  userAgent String?
+  device    String?
+  loginAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, loginAt])
+}
+
+// ─── Support Ticket System ──────────────────────────────────────────────────────
+
+model SupportTicket {
+  id           String           @id @default(cuid())
+  ticketNumber String           @unique
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agencyId     String?
+  agency       Agency?          @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  category     String // technical, billing, meta, creatives, brain, campaigns, feature, other
+  subject      String
+  priority     String           @default("normal") // normal, high
+  status       String           @default("open") // open, in_progress, resolved, closed
+  messages     SupportMessage[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([userId])
+  @@index([agencyId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SupportMessage {
+  id          String        @id @default(cuid())
+  ticketId    String
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderType  String // user, admin
+  senderName  String
+  senderEmail String
+  body        String
+  createdAt   DateTime      @default(now())
+
+  @@index([ticketId])
+  @@index([ticketId, createdAt])
+}
+
+// ─── User Feedback System ────────────────────────────────────────────────────────
+
+model UserFeedback {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agencyId   String?
+  agency     Agency?  @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  category   String // bug, improvement, feature_request, praise, other
+  title      String
+  body       String
+  page       String? // URL/route where feedback was submitted
+  rating     Int? // 1-5 optional satisfaction rating
+  status     String   @default("new") // new, reviewed, planned, done, dismissed
+  adminNotes String? // internal notes from admin
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@index([agencyId])
+  @@index([category])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ─── Onboarding Tour & Activation Tracking ─────────────────────────────────────
+// Drives the in-app product tour, persistent setup-checklist and aha-moment
+// detection. State is server-side so it survives device switches.
+
+model OnboardingProgress {
+  id                       String    @id @default(cuid())
+  userId                   String    @unique
+  user                     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Mini-tours the user has dismissed (one entry per tourId, e.g. "dashboard-welcome",
+  // "client-wizard-intro", "brain-intro", "creatives-intro", "campaigns-intro")
+  dismissedTours           String[]  @default([])
+  // Setup-checklist items the user has completed. Item IDs:
+  //   "agency-branding", "api-keys", "first-client", "manual-brand-form" (DEMO),
+  //   "first-creative", "feedback-given", "demo-call-booked" / "team-invited"
+  completedItems           String[]  @default([])
+  // Whether the user has minimized the persistent checklist (UI-only state, but
+  // server-stored so it survives device switch).
+  checklistMinimized       Boolean   @default(false)
+  // Aha-moment: first time a real GeneratedCreative was produced for this user.
+  ahaReachedAt             DateTime?
+  // 1-question post-aha survey
+  postAhaSurveySubmittedAt DateTime?
+  // Day-7 re-engagement trigger (sent via Resend cron)
+  daySevenEmailSentAt      DateTime?
+  // Day-7 in-app survey shown
+  daySevenSurveyShownAt    DateTime?
+  // Welcome modal first shown / dismissed (drives /dashboard?welcome=1 redirect)
+  welcomeShownAt           DateTime?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  @@index([ahaReachedAt])
+  @@index([daySevenEmailSentAt])
+}
+
+model TourFeedback {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agencyId  String
+  // Which trigger fired this feedback:
+  //   "post-aha", "day-seven", "tour-skip", "checklist-skip"
+  trigger   String
+  // Rating 1-5 (optional, e.g. tour-skip has no rating)
+  rating    Int?
+  // Optional free-text comment
+  comment   String?  @db.Text
+  // Context snapshot at time of submission (plan, role, surface, tourId, etc.)
+  context   Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([agencyId])
+  @@index([trigger])
+  @@index([createdAt])
+}
+
+// ─── Team Invitations ───────────────────────────────────────────────────────────
+
+// ────────────────────────────────────────────────────────────────
+// Brand-Freigaben: einzelne Brands für Accounts anderer Agenturen (Kunden, Freelancer, Partner)
+// Agentur-Mitglieder sehen alle Brands ihrer Agentur wie bisher; das hier gibt fremden Accounts Zugriff auf eine Brand.
+// ────────────────────────────────────────────────────────────────
+
+model BrandZugang {
+  id           String   @id @default(cuid())
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rolle        String   @default("bearbeiten") // bearbeiten | ansehen
+  erteiltVonId String?
+  createdAt    DateTime @default(now())
+
+  @@unique([clientId, userId])
+  @@index([userId])
+}
+
+model BrandEinladung {
+  id           String   @id @default(cuid())
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  email        String
+  rolle        String   @default("bearbeiten") // bearbeiten | ansehen
+  // nur der SHA-256-Hash, der Klartext steht ausschließlich im Link der E-Mail
+  tokenHash    String   @unique
+  erteiltVonId String
+  status       String   @default("offen") // offen | angenommen | zurueckgezogen
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@unique([clientId, email])
+  @@index([email])
+}
+
+model TeamInvite {
+  id          String   @id @default(cuid())
+  agencyId    String
+  agency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  email       String
+  invitedById String
+  invitedBy   User     @relation(fields: [invitedById], references: [id])
+  token       String   @unique @default(cuid())
+  status      String   @default("pending") // pending, accepted, expired
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@unique([agencyId, email])
+  @@index([token])
+  @@index([agencyId])
+}
+
+// ────────────────────────────────────────────────────────────────
+// Meta OAuth Integration
+// ────────────────────────────────────────────────────────────────
+
+model MetaConnection {
+  id               String    @id @default(cuid())
+  clientId         String    @unique
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId         String
+  accessToken      String? // AES-256-GCM encrypted via token-encryption.ts
+  adAccountId      String? // Meta Ad Account ID (act_xxx)
+  pageId           String? // Facebook Page ID
+  pixelId          String? // Facebook Pixel ID for CAPI
+  datasetId        String? // Server-side Dataset ID for CAPI
+  metaUserId       String? // Meta User ID of the authorizing user
+  scopes           String? // Granted scopes (comma-separated)
+  tokenType        String? // "short_lived" | "long_lived"
+  tokenExpiresAt   DateTime?
+  tokenRefreshedAt DateTime?
+  connectedAt      DateTime? // When OAuth was completed
+  connectedBy      String? // Agency user ID who initiated the connection
+  disconnectedAt   DateTime? // When locally disconnected
+  deauthorizedAt   DateTime? // When revoked via Meta's deauth callback
+  status           String    @default("pending") // pending | active | expired | disconnected | deauthorized
+  /**
+   * Vom Werbekonto beim Verbinden gelesen (E-Com-Motor)
+   */
+  accountName      String?
+  currency         String? // z. B. "EUR", "USD"
+  timezone         String? // IANA, z. B. "Europe/Berlin"
+  /**
+   * Meta-Import (alle Anzeigen mit Creative und Tageszahlen)
+   */
+  lastImportAt     DateTime?
+  importStatus     String? // idle | running | done | error
+  importError      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([clientId])
+  @@index([agencyId])
+  @@index([metaUserId])
+  @@index([status])
+}
+
+// Venon (Shopify-Attribution und Profit) je Kunde. Grundlage für den Tagesreport Meta gegen Shopify.
+// ── Shopify: Admin-API-Token je Kunde (Custom App), Bestellungen direkt aus Shopify für den Tagesreport ──
+model ShopifyConnection {
+  id                    String    @id @default(cuid())
+  clientId              String    @unique
+  client                Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId              String
+  shopDomain            String // z. B. "alpenquell-demo.myshopify.com"
+  shopName              String?
+  accessToken           String // AES-256-GCM encrypted via token-encryption.ts, Admin-API-Token shpat_…
+  /**
+   * Ablaufende Offline-Tokens (OAuth seit 2026): Refresh-Token verschlüsselt, Ablaufzeiten; bei Custom-App-Token leer
+   */
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scopes                Json? // Access-Scopes der App beim Verbinden
+  settings              Json? // Tagesreport-Einstellungen für Kunden ohne Venon (Kostenmodell, Zeitzone, Währung)
+  status                String    @default("active") // active | disconnected | error
+  installVia            String    @default("token") // token (Custom App aus dem Shop-Admin) | oauth (Zovany-App, Partner Dashboard)
+  webhooksAt            DateTime? // wann die Bestell-Webhooks zuletzt registriert wurden
+  uninstalledAt         DateTime?
+  lastError             String?
+  lastSyncAt            DateTime?
+  /**
+   * Vom Shop beim Verbinden gelesen (E-Com-Motor)
+   */
+  currency              String?
+  timezone              String? // IANA
+  primaryDomain         String?
+  /**
+   * Shopify-Import (Produkte, Kollektionen, Bestellungen)
+   */
+  lastImportAt          DateTime?
+  importStatus          String? // idle | running | done | error
+  importError           String?
+  connectedAt           DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([agencyId])
+  @@index([status])
+}
+
+// OAuth-State je Installationsversuch der Zovany-Shopify-App (CSRF-Schutz), 10 Minuten gültig
+model ShopifyOAuthState {
+  id         String   @id @default(cuid())
+  state      String   @unique
+  clientId   String? // null: Installation kam aus dem App Store oder Shop-Admin, Kunde wird nach dem Login zugeordnet
+  agencyId   String?
+  userId     String?
+  shopDomain String
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([expiresAt])
+}
+
+// Installation aus dem App Store oder Shop-Admin: Token liegt verschlüsselt bereit, bis eine Agentur den Shop
+// nach dem Login einem Kunden zuordnet (claim). Danach wird daraus eine ShopifyConnection.
+model ShopifyPendingInstall {
+  id                    String    @id @default(cuid())
+  shopDomain            String    @unique
+  shopName              String?
+  accessToken           String // AES-256-GCM encrypted
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scopes                Json?
+  createdAt             DateTime  @default(now())
+  claimedAt             DateTime?
+  claimedClientId       String?
+}
+
+// Webhook-Ereignisse je Shop: orders/create, orders/updated, refunds/create, app/uninstalled, Datenschutz-Themen.
+// Der Tagesreport-Cron baut Tage mit unverarbeiteten Bestell-Ereignissen neu.
+model ShopifyWebhookEvent {
+  id          String    @id @default(cuid())
+  shopDomain  String
+  clientId    String?
+  topic       String
+  webhookId   String?   @unique // X-Shopify-Webhook-Id, gegen doppelte Zustellung
+  orderName   String?
+  tag         String? // Bestelltag in Europe/Berlin (JJJJ-MM-TT)
+  payload     Json?
+  processedAt DateTime?
+  receivedAt  DateTime  @default(now())
+
+  @@index([shopDomain, receivedAt])
+  @@index([clientId, tag])
+  @@index([processedAt])
+}
+
+model VenonConnection {
+  id          String    @id @default(cuid())
+  clientId    String    @unique
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId    String
+  apiKey      String // AES-256-GCM encrypted via token-encryption.ts
+  costKey     String? // optional, Schlüssel mit Scope cost:write, verschlüsselt wie apiKey (Kosten-Check übernehmen)
+  shopHandle  String? // z. B. "alpenquell-demo", nur Anzeige
+  settings    Json? // Kostenmodell und Grenzwerte, siehe services/tagesreport-service.ts (TagesreportSettings)
+  status      String    @default("active") // active | disconnected | error
+  lastError   String?
+  lastSyncAt  DateTime?
+  connectedAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([agencyId])
+  @@index([status])
+}
+
+// Klaviyo je Kunde für den Tagesreport: nur die UTM-Werte der Bestellungen (Metrik „Placed Order“), keine Kundendaten
+model KlaviyoConnection {
+  id          String    @id @default(cuid())
+  clientId    String    @unique
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId    String
+  apiKey      String // AES-256-GCM encrypted via token-encryption.ts, privater Schlüssel mit metrics:read und events:read
+  metricId    String? // Klaviyo-Metrik „Placed Order“ der Shopify-Integration
+  status      String    @default("active") // active | disconnected | error
+  lastError   String?
+  lastSyncAt  DateTime?
+  connectedAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([agencyId])
+  @@index([status])
+}
+
+model MetaOAuthState {
+  id        String   @id @default(cuid())
+  state     String   @unique // Random CSRF nonce
+  clientId  String
+  userId    String // Agency user who initiated OAuth
+  agencyId  String
+  used      Boolean  @default(false) // One-time use
+  expiresAt DateTime // 10-minute TTL
+  createdAt DateTime @default(now())
+
+  @@index([state])
+  @@index([expiresAt])
+}
+
+model MetaOAuthAccountCache {
+  id        String   @id @default(cuid())
+  clientId  String
+  userId    String
+  agencyId  String
+  accounts  String // JSON: [{id, name, account_status, business_name}]
+  pages     String? // JSON: [{id, name}]
+  expiresAt DateTime // 15-minute TTL
+  createdAt DateTime @default(now())
+
+  @@unique([clientId, userId])
+  @@index([expiresAt])
+}
+
+// ── In-App Notifications ──
+
+model Notification {
+  id        String   @id @default(cuid())
+  agencyId  String
+  userId    String? // null = broadcast to all agency users
+  clientId  String? // null = agency-level notification
+  type      String // PERFORMANCE_ALERT, BRAIN_ACTION, CREATIVE_UPDATE, WEEKLY_REPORT, SYSTEM, APPROVAL_NEEDED, CAMPAIGN_UPDATE, FATIGUE_ALERT
+  category  String   @default("info") // info, success, warning, error
+  title     String
+  message   String
+  metadata  String? // JSON with extra data (clientName, metricName, oldValue, newValue, etc.)
+  link      String? // Optional in-app link (e.g., /clients/xyz)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([agencyId, isRead, createdAt])
+  @@index([userId, isRead, createdAt])
+  @@index([agencyId, createdAt])
+}
+
+// ── Performance Snapshot: Pre-aggregated performance for fast context building ──
+
+model PerformanceSnapshot {
+  id             String   @id @default(cuid())
+  clientId       String
+  client         Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  period         String // "7d" | "14d" | "30d" | "90d"
+  // Aggregated metrics
+  metrics        String   @default("{}") // JSON: { avgCtr, avgRoas, avgCpa, totalSpend, totalConversions, topFormats[], bestAudiences[], etc. }
+  // Extracted patterns
+  patterns       String   @default("{}") // JSON: { winningHooks[], losingFormats[], fatigueSignals[], audienceInsights, seasonalNotes }
+  // Raw data point count (for confidence scoring)
+  dataPointCount Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([clientId, period])
+  @@index([clientId])
+}
+
+// ── Campaign Settings Template: AI-generated campaign configurations per client ──
+
+model CampaignSettingsTemplate {
+  id               String   @id @default(cuid())
+  clientId         String
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  funnelStage      String // TOFU | MOFU | BOFU
+  campaignType     String? // From CampaignType config
+  // AI-generated settings
+  objective        String // OUTCOME_AWARENESS | OUTCOME_TRAFFIC | OUTCOME_SALES | etc.
+  dailyBudget      Float // EUR
+  bidStrategy      String   @default("LOWEST_COST") // LOWEST_COST | COST_CAP | BID_CAP
+  costCapAmount    Float? // EUR, only for COST_CAP/BID_CAP
+  targeting        String   @default("{}") // JSON: { geoLocations, ageMin, ageMax, genders, interests[], exclusions[], customAudiences[] }
+  placements       String   @default("AUTOMATIC") // "AUTOMATIC" or JSON: { platforms[], positions[] }
+  // Decision context
+  reasoning        String   @default("") // Why the AI chose these settings
+  basedOnData      String   @default("{}") // JSON: snapshot of what informed the decision
+  // Performance tracking
+  performanceScore Float? // How well campaigns using this template performed (0-100)
+  usageCount       Int      @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([clientId, funnelStage])
+  @@index([clientId])
+}
+
+// ── Retargeting Audiences ──
+// Tracks Custom Audiences and Lookalike Audiences created on Meta per client.
+// The Client Brain decides when to create audiences based on performance data.
+
+model MetaAudience {
+  id               String    @id @default(cuid())
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  metaAudienceId   String? // Meta Custom Audience ID (null if creation pending/failed)
+  name             String
+  // Type classification
+  audienceType     String // "website_all" | "website_url" | "website_top25" | "engagement_page" | "engagement_video" | "engagement_ad" | "engagement_ig" | "lookalike"
+  funnelStage      String? // Which funnel stage this audience serves: TOFU_RETARGET | MOFU_RETARGET | BOFU_RETARGET | LOOKALIKE
+  // Configuration
+  retentionDays    Int       @default(30) // How far back to include (1-365)
+  sourceAudienceId String? // For lookalikes: the source MetaAudience.id
+  lookalikeRatio   Float? // For lookalikes: 0.01-0.20
+  urlKeywords      String? // For website_url: comma-separated keywords
+  // Status & metrics
+  status           String    @default("pending") // "pending" | "active" | "error" | "too_small" | "expired"
+  approximateSize  Int? // Approximate audience size from Meta
+  lastSyncedAt     DateTime? // Last time size was refreshed from Meta
+  errorMessage     String?
+  // Brain reasoning
+  reasoning        String? // Why the brain decided to create this audience
+  createdByAction  String? // BrainAction.id that triggered creation
+  // Usage tracking
+  usedInCampaigns  Int       @default(0) // How many campaigns used this audience
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([clientId, audienceType, funnelStage])
+  @@index([clientId])
+}
+
+// =============================================================================
+// AI Credentials (BYOK — Bring Your Own Key)
+// =============================================================================
+// Stores agency-owned API keys for AI providers. Used by DEMO plan (mandatory)
+// and as optional override for higher plans. Keys are AES-256-GCM encrypted
+// with AI_CREDENTIAL_MASTER_KEY (separate from TOKEN_ENCRYPTION_KEY for Meta).
+//
+// Resolver order in src/lib/ai-credentials.ts:
+//   1. Agency-owned key (this table)
+//   2. Platform env var (production fallback for paid plans)
+// =============================================================================
+
+model AiCredential {
+  id               String     @id @default(cuid())
+  agencyId         String
+  agency           Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  provider         AiProvider
+  // AES-256-GCM ciphertext, format "aiv1:iv:authTag:ciphertext" (all base64)
+  encryptedPayload String     @db.Text
+  // Provider-specific metadata (non-secret)
+  projectId        String? // Vertex AI: GCP project ID
+  location         String? // Vertex AI: region (e.g. "europe-west3")
+  // Status
+  isActive         Boolean    @default(true)
+  lastUsedAt       DateTime?
+  lastTestedAt     DateTime?
+  lastTestResult   String? // "success" | "error"
+  lastTestError    String?    @db.Text
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([agencyId, provider])
+  @@index([agencyId])
+}
+
+model AiCredentialAccessLog {
+  id           String     @id @default(cuid())
+  agencyId     String
+  agency       Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  provider     AiProvider
+  // "decrypt" | "test" | "create" | "update" | "delete" | "fallback_to_env"
+  action       String
+  success      Boolean
+  errorMessage String?    @db.Text
+  createdAt    DateTime   @default(now())
+
+  @@index([agencyId, createdAt])
+}
+
+/// Sellerboard-Report-Feed je Kunde (Amazon-Halo, seit 14.09.2026). Der Link trägt ein persönliches Token und liegt verschlüsselt.
+model SellerboardConnection {
+  id          String    @id @default(cuid())
+  clientId    String    @unique
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId    String
+  feedUrl     String // AES-256-GCM encrypted via token-encryption.ts, Report-Link mit Token
+  status      String    @default("active") // active | disconnected | error
+  lastError   String?
+  lastSyncAt  DateTime?
+  connectedAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([agencyId])
+}
+
+/// Tracking Sheet (IRON Funnel Performance Sheet, MER): Handwerte und Notiz je Kunde und Tag.
+/// Automatische Werte kommen aus DailyReport (META_SHOPIFY), hier liegen nur die von Hand gesetzten Felder.
+model TrackingSheetDay {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  values    Json     @default("{}") // { revenue?, orders?, purchases?, … } nur Handwerte, null = bewusst leer
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, date])
+  @@index([clientId])
+}
+
+/// Kopf je Monatsblatt (Produkt, Angebot, BE-ROAS, Profit), wie die Kopfzeilen jedes Blatts in der Vorlage.
+model TrackingSheetMonth {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  month     String // JJJJ-MM
+  product   String?
+  offer     String?
+  beRoas    Float?
+  profit    Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, month])
+  @@index([clientId])
+}
+
+/// Testrunde: festes Zeitfenster plus Kampagnen plus das, was kein System weiß (Hypothese, Aufbau, Ergebnis, Learning).
+/// Zahlen liegen hier keine, die kommen aus DailyReport (META_SHOPIFY) über denselben Baum wie die Profitabilität.
+model Testrunde {
+  id         String            @id @default(cuid())
+  clientId   String
+  client     Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  schluessel String // stabiler Kurzname je Kunde, z. B. "r2-relaunch-tourengeher"
+  name       String
+  von        DateTime          @db.Date
+  bis        DateTime?         @db.Date // leer = läuft noch
+  kampagnen  Json              @default("[]") // string[] Kampagnennamen wie im Tagesreport
+  hypothese  String?
+  aufbau     String?
+  ergebnis   String?
+  learning   String?
+  sortierung Int               @default(0)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  urteile    TestrundeUrteil[]
+
+  @@unique([clientId, schluessel])
+  @@index([clientId])
+}
+
+/// Urteil und Learning je Anzeige in einer Testrunde. Schlüssel ist die Meta-ID der Anzeige aus dem Tagesreport.
+model TestrundeUrteil {
+  id          String    @id @default(cuid())
+  testrundeId String
+  testrunde   Testrunde @relation(fields: [testrundeId], references: [id], onDelete: Cascade)
+  adId        String
+  anzeige     String
+  urteil      String // gewinner | kandidat | offen | verlierer
+  learning    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([testrundeId, adId])
+  @@index([testrundeId])
+}
+
+/// Amazon-Tageszahlen aus Sellerboard, eine Zeile je Kunde und Tag. Halo-Blick neben dem Meta-Spend, keine Zuschreibung.
+model AmazonTag {
+  id           String   @id @default(cuid())
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tag          String // JJJJ-MM-TT
+  umsatz       Float    @default(0)
+  einheiten    Int      @default(0)
+  bestellungen Int      @default(0)
+  erstattungen Float    @default(0)
+  ppc          Float    @default(0) // Amazon-Werbekosten, positiv
+  gewinn       Float? // Nettogewinn laut Sellerboard, wenn die Spalte im Feed ist
+  quelle       String   @default("sellerboard")
+  gezogen      DateTime @default(now())
+
+  @@unique([clientId, tag])
+  @@index([clientId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// E-Com-Motor (seit 24.09.2026): Meta-Import, Shopify-Import, Markenprofil, Morgenbrief, Vorschläge
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Eine Anzeige des Werbekontos mit ihrem Creative. Quelle: Meta Graph API (ads + adcreatives). Medien werden nach Vercel Blob kopiert.
+model MetaAd {
+  id                 String             @id @default(cuid())
+  clientId           String
+  client             Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  adId               String // Meta-ID der Anzeige
+  adsetId            String
+  adsetName          String
+  campaignId         String
+  campaignName       String
+  campaignObjective  String?
+  name               String
+  status             String // ACTIVE | PAUSED | ARCHIVED | DELETED
+  effectiveStatus    String?
+  createdTime        DateTime?
+  updatedTime        DateTime?
+  creativeId         String?
+  /// Creative als eigene Einheit über Anzeigen hinweg: v:<videoId>, i:<imageHash>, k:<Karussell>, d:<dynamisch>, a:<Fallback>
+  creativeKey        String?
+  // Creative-Inhalt
+  headline           String?
+  primaryText        String?
+  description        String?
+  callToAction       String?
+  linkUrl            String?
+  displayUrl         String?
+  mediaType          String? // image | video | carousel | dynamic | unknown
+  imageHash          String?
+  imageSourceUrl     String? // Meta-URL (läuft ab)
+  imageUrl           String? // Kopie in Vercel Blob
+  thumbnailUrl       String?
+  videoId            String?
+  videoSourceUrl     String?
+  videoUrl           String? // Kopie in Vercel Blob
+  carousel           Json? // [{ headline, body, imageUrl, videoUrl, linkUrl }]
+  objectStorySpec    Json?
+  assetFeedSpec      Json?
+  rawCreative        Json?
+  rawTargeting       Json? // Targeting der Anzeigengruppe
+  urlTags            String? // creative.url_tags, z. B. utm_campaign=HE-T1&utm_content=HE-03
+  advantageCreative  Json? // creative.degrees_of_freedom_spec (Advantage+ Creative), roh
+  // Summen über alle importierten Tage (für schnelle Listen)
+  spendTotal         Float              @default(0)
+  purchasesTotal     Int                @default(0)
+  purchaseValueTotal Float              @default(0)
+  firstDay           DateTime?          @db.Date
+  lastDay            DateTime?          @db.Date
+  lastSyncedAt       DateTime           @default(now())
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  insights           MetaAdInsightDay[]
+
+  @@unique([clientId, adId])
+  @@index([clientId, campaignId])
+  @@index([clientId, status])
+  @@index([clientId, creativeKey])
+}
+
+/// Tageszahlen je Anzeige (Insights level=ad, time_increment=1). Käufe im 7-Tage-Klick-Fenster, Views im 1-Tag-View-Fenster.
+model MetaAdInsightDay {
+  id               String   @id @default(cuid())
+  clientId         String
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  metaAdId         String
+  metaAd           MetaAd   @relation(fields: [metaAdId], references: [id], onDelete: Cascade)
+  adId             String // Meta-ID, redundant für Abfragen ohne Join
+  date             DateTime @db.Date
+  spend            Float    @default(0)
+  impressions      Int      @default(0)
+  reach            Int      @default(0)
+  frequency        Float?
+  clicks           Int      @default(0)
+  linkClicks       Int      @default(0)
+  outboundClicks   Int      @default(0)
+  landingPageViews Int      @default(0)
+  viewContent      Int      @default(0)
+  addToCart        Int      @default(0)
+  initiateCheckout Int      @default(0)
+  purchases        Int      @default(0) // 7d_click
+  purchaseValue    Float    @default(0)
+  purchasesView    Int      @default(0) // 1d_view
+  video3s          Int      @default(0) // action_type video_view
+  thruPlays        Int      @default(0)
+  videoP25         Int      @default(0)
+  videoP50         Int      @default(0)
+  videoP75         Int      @default(0)
+  videoP95         Int      @default(0)
+  videoP100        Int      @default(0)
+  videoPlays       Int      @default(0) // video_play_actions, Basis für Watch Time und Kurve
+  video30s         Int      @default(0)
+  videoWatchSec    Float    @default(0) // durchschnittliche Wiedergabezeit × Wiedergaben, summierbar
+  videoCurve       Json? // video_play_curve_actions: Prozent der Wiedergaben je Sekunde (0 bis 14 s, dann Stufen)
+  raw              Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([clientId, adId, date])
+  @@index([clientId, date])
+}
+
+/// Aufschlüsselung je Anzeige und Tag: age_gender ("25-34|female"), placement ("facebook|feed"), country ("DE").
+model MetaAdInsightBreakdown {
+  id            String   @id @default(cuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  adId          String
+  date          DateTime @db.Date
+  kind          String // age_gender | placement | country
+  key           String
+  spend         Float    @default(0)
+  impressions   Int      @default(0)
+  clicks        Int      @default(0)
+  linkClicks    Int      @default(0)
+  purchases     Int      @default(0)
+  purchaseValue Float    @default(0)
+  createdAt     DateTime @default(now())
+
+  @@unique([clientId, adId, date, kind, key])
+  @@index([clientId, date, kind])
+}
+
+/// Protokoll eines Meta-Imports (Erstimport oder täglicher Nachlauf). Cursor erlaubt Fortsetzen über mehrere Cron-Läufe.
+model MetaImportRun {
+  id           String    @id @default(cuid())
+  clientId     String
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  scope        String // initial | daily | manual
+  status       String    @default("running") // running | done | error | partial
+  von          DateTime? @db.Date
+  bis          DateTime? @db.Date
+  adsImported  Int       @default(0)
+  daysImported Int       @default(0)
+  mediaCopied  Int       @default(0)
+  cursor       Json?
+  error        String?
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+
+  @@index([clientId, startedAt])
+}
+
+/// Stammdaten des Shops (Shop-Info, Richtlinien, Seiten) für Markenprofil und Tagesreport.
+model ShopProfile {
+  id              String   @id @default(cuid())
+  clientId        String   @unique
+  client          Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  shopName        String?
+  myshopifyDomain String?
+  primaryDomain   String?
+  currency        String?
+  timezone        String?
+  locale          String?
+  countryCode     String?
+  email           String?
+  aboutText       String? // Text der "Über uns"-Seite, wenn lesbar
+  policies        Json? // [{ type, title, body }]
+  pages           Json? // [{ handle, title, bodyText }]
+  productCount    Int      @default(0)
+  collectionCount Int      @default(0)
+  orderCount60d   Int      @default(0)
+  revenue60d      Float    @default(0)
+  lastSyncedAt    DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+/// Produkt aus Shopify (Admin GraphQL products). Beschreibung als Text, Bilder als Liste.
+model ShopProduct {
+  id              String        @id @default(cuid())
+  clientId        String
+  client          Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  shopifyId       String // gid-Nummer, z. B. "8123456789"
+  handle          String
+  title           String
+  descriptionText String?
+  productType     String?
+  vendor          String?
+  tags            Json? // string[]
+  status          String? // ACTIVE | DRAFT | ARCHIVED
+  imageUrl        String?
+  images          Json? // [{ url, alt }]
+  collections     Json? // [{ shopifyId, title, handle }]
+  priceMin        Float?
+  priceMax        Float?
+  unitCostMin     Float?
+  unitCostMax     Float?
+  onlineStoreUrl  String?
+  createdAtShop   DateTime?
+  updatedAtShop   DateTime?
+  // Verkäufe der letzten 60 Tage (aus ShopOrderLine gerechnet)
+  units60d        Int           @default(0)
+  revenue60d      Float         @default(0)
+  orders60d       Int           @default(0)
+  lastSyncedAt    DateTime      @default(now())
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  variants        ShopVariant[]
+
+  @@unique([clientId, shopifyId])
+  @@index([clientId, handle])
+}
+
+model ShopVariant {
+  id                String      @id @default(cuid())
+  clientId          String
+  client            Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  productId         String
+  product           ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  shopifyId         String
+  title             String
+  sku               String?
+  barcode           String?
+  price             Float
+  compareAtPrice    Float?
+  unitCost          Float? // Einkaufspreis aus inventoryItem.unitCost (braucht read_inventory)
+  inventoryQuantity Int?
+  imageUrl          String?
+  selectedOptions   Json? // [{ name, value }]
+  lastSyncedAt      DateTime    @default(now())
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@unique([clientId, shopifyId])
+  @@index([productId])
+}
+
+model ShopCollection {
+  id                String   @id @default(cuid())
+  clientId          String
+  client            Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  shopifyId         String
+  handle            String
+  title             String
+  descriptionText   String?
+  imageUrl          String?
+  productCount      Int      @default(0)
+  productShopifyIds Json? // string[]
+  lastSyncedAt      DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([clientId, shopifyId])
+}
+
+/// Bestellung aus Shopify als Zeile (heute liegen Bestellungen nur als JSON je Tag im DailyReport).
+model ShopOrder {
+  id                  String          @id @default(cuid())
+  clientId            String
+  client              Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  shopifyId           String
+  name                String // z. B. "#9721"
+  createdAtShop       DateTime
+  processedAtShop     DateTime?
+  cancelledAtShop     DateTime?
+  currency            String?
+  subtotal            Float           @default(0)
+  discounts           Float           @default(0)
+  shipping            Float           @default(0)
+  tax                 Float           @default(0)
+  total               Float           @default(0)
+  refunded            Float           @default(0)
+  refundedAtShop      DateTime?
+  financialStatus     String?
+  fulfillmentStatus   String?
+  customerId          String?
+  customerOrdersCount Int?
+  isNewCustomer       Boolean?
+  itemCount           Int             @default(0)
+  landingPage         String?
+  referrer            String?
+  sourceName          String?
+  utmSource           String?
+  utmMedium           String?
+  utmCampaign         String?
+  utmContent          String?
+  utmTerm             String?
+  noteAttributes      Json?
+  raw                 Json?
+  lastSyncedAt        DateTime        @default(now())
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  lines               ShopOrderLine[]
+
+  @@unique([clientId, shopifyId])
+  @@index([clientId, createdAtShop])
+}
+
+model ShopOrderLine {
+  id               String    @id @default(cuid())
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  orderId          String
+  order            ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shopifyId        String?
+  productShopifyId String?
+  variantShopifyId String?
+  title            String
+  variantTitle     String?
+  sku              String?
+  quantity         Int       @default(1)
+  price            Float     @default(0) // Einzelpreis
+  discount         Float     @default(0) // Rabatt auf die Position gesamt
+  unitCost         Float? // Einkaufspreis zum Bestellzeitpunkt, wenn bekannt
+  createdAt        DateTime  @default(now())
+
+  @@index([orderId])
+  @@index([clientId, productShopifyId])
+}
+
+model ShopifyImportRun {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  scope       String // initial | daily | manual
+  status      String    @default("running") // running | done | error | partial
+  products    Int       @default(0)
+  collections Int       @default(0)
+  orders      Int       @default(0)
+  cursor      Json?
+  error       String?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([clientId, startedAt])
+}
+
+/// Markenprofil, von Claude aus Shop und Anzeigen abgeleitet. Wird zusätzlich in Styleguide, ClientBrain und Client gespiegelt.
+model BrandProfile {
+  id         String   @id @default(cuid())
+  clientId   String   @unique
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  version    Int      @default(1)
+  source     String   @default("claude") // claude | manual
+  model      String?
+  summary    String // ein Absatz, lesbar
+  data       Json // BrandProfileData (siehe src/types/growth-loop.ts)
+  inputStats Json? // { products, orders, ads, days } worauf das Profil beruht
+  costCents  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/// Morgenbrief je Kunde und Tag: Claude wertet den Tagesreport aus, schreibt Learnings und die Kurzfassung.
+model Morgenbrief {
+  id           String      @id @default(cuid())
+  clientId     String
+  client       Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date         DateTime    @db.Date // Tag, der ausgewertet wurde
+  brief        String // Kurzfassung für den Morgen
+  auswertung   Json // Auswertung mit Belegen (siehe src/types/growth-loop.ts)
+  learnings    Json // [{ text, beleg, art }]
+  warnungen    Json? // [{ text, adId, wert }]
+  model        String?
+  inputTokens  Int         @default(0)
+  outputTokens Int         @default(0)
+  costCents    Int         @default(0)
+  status       String      @default("done") // done | error
+  error        String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  vorschlaege  Vorschlag[]
+
+  @@unique([clientId, date])
+  @@index([clientId, date])
+}
+
+/// Vorschlag aus dem Morgenlauf. Nichts passiert ohne Freigabe (status uebernommen mit uebernommenAls).
+model Vorschlag {
+  id             String       @id @default(cuid())
+  clientId       String
+  client         Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  morgenbriefId  String?
+  morgenbrief    Morgenbrief? @relation(fields: [morgenbriefId], references: [id], onDelete: SetNull)
+  date           DateTime     @db.Date
+  typ            String // angle | hook | brief | testrunde | stop | skalieren | warnung
+  titel          String
+  text           String
+  begruendung    String?
+  beleg          Json? // { adIds: string[], zahlen: Record<string, number>, zeitraum: { von, bis } }
+  hypothese      String?
+  aufbau         String?
+  prioritaet     Int          @default(2) // 1 hoch, 2 mittel, 3 niedrig
+  status         String       @default("offen") // offen | uebernommen | verworfen
+  uebernommenAls Json? // { testrundeId?, brainActionId?, creativeId? }
+  entschiedenAt  DateTime?
+  entschiedenVon String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([clientId, status])
+  @@index([clientId, date])
+}
+
+// ─── Kreis, Angle-Bilanz, Wettbewerbs-Radar (25.09.2026) ───────────────────
+
+/// Welcher Angle hinter einer Meta-Anzeige steckt und woher sie kommt.
+/// quelle: vorschlag (aus Zovany produziert und hochgeladen) | claude (nachträglich eingeordnet) | manuell
+/// Angle-Katalog einer Brand: die Argumente, mit denen das Produkt verkauft wird. Anzeigen hängen über
+/// AnzeigenAngle.angle (Name) daran. Status und Urteil rechnet die Angle-Bilanz, `statusHand` überschreibt.
+model AngleKatalogEintrag {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name        String
+  kernaussage String? // der Angle in einem Satz, in der Stimme des Käufers
+  avatar      String? // konkreter Mensch mit Situation, an den sich der Angle richtet
+  desire      String? // das tiefe Verlangen als „Ich will …“-Satz
+  schmerz     String? // der Schmerzpunkt, der heute wehtut
+  emotion     String? // das Gefühl oder die Unsicherheit darunter (Angst, Scham, Kontrollverlust, Stolz …)
+  moment      String? // der Auslöser: die Situation, in der es dem Avatar klar wird
+  beleg       String? // woran man es in Anzeige und Zielseite sieht
+  produkt     String? // wenn der Angle nur für ein Produkt gilt
+  statusHand  String? // gewinner | verlierer | ausgereizt | pausiert, null = rechnet die Bilanz
+  notiz       String?
+  quelle      String   @default("manuell") // manuell | claude | namen
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([clientId, name])
+  @@index([clientId])
+}
+
+model AnzeigenAngle {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  adId        String // Meta-ID der Anzeige
+  angle       String // Name wie im Markenprofil (BrandProfile.data.angles[].name)
+  hook        String?
+  format      String? // bild | video | karussell | ugc | sonstiges
+  quelle      String // vorschlag | claude | manuell
+  konfidenz   Float? // nur bei quelle claude, 0 bis 1
+  begruendung String?
+  vorschlagId String?
+  creativeId  String? // GeneratedCreative
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([clientId, adId])
+  @@index([clientId, angle])
+  @@index([vorschlagId])
+}
+
+/// Produktionsauftrag für ein Creative (Bild über NanoBanana, Video oder Analyse über KnightVision).
+model ProduktionsJob {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  vorschlagId   String?
+  creativeId    String? // GeneratedCreative, das befüllt wird
+  anbieter      String // knightvision | nanobanana
+  art           String // bild | video | analyse
+  modell        String?
+  externeId     String? // job_id bzw. generation_id beim Anbieter
+  status        String    @default("wartet") // wartet | laeuft | fertig | fehler
+  kostenCredits Int? // KnightVision-Credits laut Anbieter
+  kostenCents   Int? // umgerechnet für die Verbrauchsabrechnung
+  eingabe       Json
+  ergebnis      Json?
+  fehler        String?
+  gestartetVon  String? // userId
+  fertigAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([clientId, createdAt])
+  @@index([status])
+  @@index([vorschlagId])
+}
+
+/// Beobachteter Wettbewerber je Kunde (Meta-Seite).
+model Wettbewerber {
+  id            String               @id @default(cuid())
+  clientId      String
+  client        Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name          String
+  pageId        String? // Facebook-Seiten-ID, wenn bekannt
+  pageUrl       String?
+  quelle        String // manuell | ad_library_suche
+  aktiv         Boolean              @default(true)
+  notiz         String?
+  letzteAbfrage DateTime?
+  letzterFehler String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  anzeigen      WettbewerbsAnzeige[]
+
+  @@index([clientId])
+}
+
+/// Anzeige eines Wettbewerbers aus der Meta Ad Library.
+model WettbewerbsAnzeige {
+  id             String       @id @default(cuid())
+  clientId       String
+  client         Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  wettbewerberId String
+  wettbewerber   Wettbewerber @relation(fields: [wettbewerberId], references: [id], onDelete: Cascade)
+  libraryId      String // ID in der Ad Library (ads_archive)
+  libraryUrl     String // https://www.facebook.com/ads/library/?id=…
+  seit           DateTime? // ad_delivery_start_time
+  bis            DateTime? // ad_delivery_stop_time
+  aktiv          Boolean      @default(true)
+  aktivTage      Int          @default(0)
+  texte          Json? // { bodies: string[], titles: string[], descriptions: string[], captions: string[] }
+  snapshotUrl    String?
+  plattformen    Json? // string[]
+  quelle         String       @default("ad_library") // ad_library | link
+  erstGesehen    DateTime     @default(now())
+  zuletztGesehen DateTime     @default(now())
+  analyseStatus  String       @default("keine") // keine | laeuft | fertig | fehler
+  analyseJobId   String? // ProduktionsJob.id der KnightVision-Analyse
+  analyse        Json? // { summary, analysis, transcription, ugc_script, note }
+  angle          String?
+  hook           String?
+  format         String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([clientId, libraryId])
+  @@index([clientId, wettbewerberId])
+  @@index([clientId, aktivTage])
+}
+
+// ─── Kampagnen-Board (25.09.2026) ───────────────────────────────────────────
+// Live-Seite: Kampagnen und Ad Sets aus dem Meta-Import (nur gelesen). Plan-Seite: ein Dokument je Kunde.
+
+/// Kampagne im Werbekonto, gespiegelt vom Meta-Import (Struktur-Schritt). Nie aus Zovany heraus geändert.
+model MetaCampaign {
+  id               String    @id @default(cuid())
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  campaignId       String // Meta-ID
+  name             String
+  objective        String?
+  status           String // ACTIVE | PAUSED | ARCHIVED | DELETED
+  effectiveStatus  String?
+  buyingType       String?
+  dailyBudget      Float? // in Kontowährung (Meta liefert Cent, hier geteilt durch 100); gesetzt heißt CBO
+  lifetimeBudget   Float?
+  bidStrategy      String?
+  createdTime      DateTime?
+  startTime        DateTime?
+  stopTime         DateTime?
+  // Werte über die ganze Laufzeit (Insights auf Kampagnenebene, ein Aufruf je Konto)
+  lebenVon         DateTime? @db.Date
+  lebenBis         DateTime? @db.Date
+  lebenSpend       Float?
+  lebenImpressions Int?
+  lebenLinkClicks  Int?
+  lebenKaeufeKlick Int? // 7d_click
+  lebenKaeufeView  Int? // 1d_view
+  lebenUmsatzKlick Float?
+  lebenStand       DateTime? // wann die Laufzeitwerte gelesen wurden
+  raw              Json?
+  lastSyncedAt     DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([clientId, campaignId])
+  @@index([clientId, status])
+}
+
+/// Ad Set im Werbekonto, gespiegelt vom Meta-Import. Nie aus Zovany heraus geändert.
+model MetaAdSet {
+  id               String    @id @default(cuid())
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  adsetId          String // Meta-ID
+  campaignId       String // Meta-ID der Kampagne
+  name             String
+  status           String
+  effectiveStatus  String?
+  dailyBudget      Float? // Kontowährung; gesetzt heißt ABO
+  lifetimeBudget   Float?
+  bidStrategy      String?
+  bidAmount        Float?
+  optimizationGoal String?
+  billingEvent     String?
+  promotedObject   Json? // { pixel_id, custom_event_type }
+  attributionSpec  Json? // [{ event_type: CLICK_THROUGH, window_days: 7 }, …]
+  targeting        Json?
+  startTime        DateTime?
+  endTime          DateTime?
+  createdTime      DateTime?
+  raw              Json?
+  lastSyncedAt     DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([clientId, adsetId])
+  @@index([clientId, campaignId])
+}
+
+/// Kampagnenplan je Kunde: ein Dokument (Phasen, Kampagnen, Ad Sets, Anzeigen, Entwürfe, Einstellungen,
+/// Checkliste, Vorbilder aus der Ad Library). Schema in src/types/kampagnen-board.ts (PlanDokumentSchema).
+model KampagnenPlan {
+  id           String   @id @default(cuid())
+  clientId     String   @unique
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  version      Int      @default(1) // steigt bei jedem Speichern, Schutz gegen gleichzeitiges Überschreiben
+  data         Json
+  geaendertVon String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// Bild zu einer geplanten Anzeige oder einem Vorbild, in der Datenbank statt in Blob (klein, überall verfügbar).
+model BoardBild {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String?
+  mime      String
+  bytes     Int
+  daten     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([clientId])
+}
+
+// ─── Whiteboard zum Kampagnen-Board (26.09.2026) ────────────────────────────
+
+/// Karte auf dem Whiteboard: Position (und bei freien Karten der Inhalt).
+/// schluessel verweist auf das Element: bereich:<name>, idee:<id>, notiz:<id>, plan-k:<id>, meta-k:<id>,
+/// vorbild:<id>, creative:<id>. Verschieben ändert nur die Position, nie den Status.
+model BoardKarte {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  schluessel  String
+  typ         String // bereich | idee | notiz | kampagne | vorbild | creative
+  x           Float
+  y           Float
+  breite      Float?
+  hoehe       Float?
+  farbe       String?
+  inhalt      Json? // nur idee und notiz: { titel, text, angle, hook }
+  erstelltVon String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([clientId, schluessel])
+  @@index([clientId])
+}
+
+/// Kommentar an einer Whiteboard-Karte (schluessel wie BoardKarte).
+model BoardKommentar {
+  id         String   @id @default(cuid())
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  schluessel String
+  text       String
+  autorId    String?
+  autorName  String?
+  erledigt   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([clientId, schluessel])
+}
+
+/// Schnelle Bewertung einer Anzeige auf dem Whiteboard, je Teammitglied und Aspekt.
+/// schluessel wie BoardKarte bzw. Anzeigen-Key (plan-a:<id>, meta-a:<id>, creative:<id>, vorbild:<id>).
+model BoardBewertung {
+  id         String   @id @default(cuid())
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  schluessel String
+  aspekt     String // creative | hook
+  wert       Int // 1 schwach, 2 okay, 3 stark
+  notiz      String?
+  autorId    String
+  autorName  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([clientId, schluessel, aspekt, autorId])
+  @@index([clientId, schluessel])
+}
+
+// ─── Creative-Matrix (26.09.2026) ───────────────────────────────────────────
+
+/// Spalten der Creative-Matrix je Kunde (frei anpassbar, Zod in src/types/creative-matrix.ts).
+model CreativeMatrix {
+  id           String   @id @default(cuid())
+  clientId     String   @unique
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  version      Int      @default(1) // Schutz gegen gleichzeitiges Überschreiben der Spalten
+  spalten      Json
+  geaendertVon String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// Eine Zeile je Creative. werte: { spaltenId: optionId | Text | Zahl }.
+model CreativeMatrixZeile {
+  id            String    @id @default(cuid())
+  clientId      String
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  nummer        Int // Konzept-Nr je Kunde, fortlaufend
+  titel         String?
+  monat         String? // YYYY-MM
+  adId          String? // Meta-ID der Anzeige, wenn verknüpft
+  kennung       String? // z. B. HE-03 (utm_content)
+  werte         Json      @default("{}")
+  werteQuelle   Json      @default("{}") // { spaltenId: "auto" | "ki" }, fehlt = von Hand
+  automatischAm DateTime? // wann „Automatisch ausfüllen“ die Zeile bearbeitet hat (dann nicht erneut)
+  notiz         String?
+  geaendertVon  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([clientId, nummer])
+  @@unique([clientId, adId])
+  @@index([clientId, monat])
+}
+
+/// API-Schlüssel einer Agentur für den Zugriff von außen (Bearer zv_…). Gespeichert wird nur der SHA-256.
+model ApiSchluessel {
+  id             String    @id @default(cuid())
+  agencyId       String
+  agency         Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name           String
+  praefix        String // Anfang des Schlüssels zum Wiedererkennen
+  hash           String    @unique
+  rechte         String[] // creative-matrix
+  erstelltVon    String?
+  oauthClientId  String? // gesetzt, wenn der Schlüssel über den Claude-Connector (OAuth) entstand
+  zuletztGenutzt DateTime?
+  widerrufenAm   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([agencyId])
+}
+
+// ─── Claude-Connector (MCP mit OAuth, 28.09.2026) ───────────────────────────
+
+/// Per Dynamic Client Registration angemeldeter OAuth-Client (z. B. Claude). Öffentlicher Client, PKCE Pflicht.
+model OAuthClient {
+  id           String   @id @default(cuid())
+  clientId     String   @unique
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+}
+
+/// Einmal-Code aus der Freigabe, 10 Minuten gültig. Gespeichert nur als SHA-256.
+model OAuthCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique
+  clientId      String
+  agencyId      String
+  userName      String?
+  redirectUri   String
+  codeChallenge String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+// ─── Seiten-Funnel aus PostHog (28.09.2026) ─────────────────────────────────
+
+/// PostHog je Kunde für den Seiten-Funnel: Personal API Key (nur Query Read), Region und Projekt.
+/// Zovany liest damit nur, per HogQL (src/lib/posthog-api.ts). Tage in `zeitzone`, gleich der Zeitzone des Tagesreports.
+model PosthogConnection {
+  id          String    @id @default(cuid())
+  clientId    String    @unique
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId    String
+  region      String // eu | us
+  projectId   String // PostHog-Projekt-ID, z. B. 100001
+  apiKey      String // AES-256-GCM encrypted via token-encryption.ts, Personal API Key phx_… mit Query Read
+  zeitzone    String    @default("Europe/Berlin") // Tagesgrenzen, wie im Tagesreport des Kunden
+  status      String    @default("active") // active | error
+  lastError   String?
+  lastSyncAt  DateTime?
+  connectedAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([agencyId])
+  @@index([status])
+}
+
+/// Seiten-Funnel je Kunde und Tag, summiert über die Sitzungen mit gleicher Einstiegs-UTM und Zielseite.
+/// Tag = Beginn der Sitzung in PosthogConnection.zeitzone. Schritte zählen Sitzungen, null = an dem Tag nicht gemessen.
+/// Scrolltiefe und Dauer liegen als Verteilung (Wert → Anzahl Sitzungen), damit der Median über beliebige Zeiträume
+/// und Ebenen exakt bleibt: Mediane lassen sich nicht addieren, Verteilungen schon.
+model SeitenFunnelTag {
+  id               String   @id @default(cuid())
+  clientId         String
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tag              DateTime @db.Date
+  kennung          String   @default("") // $entry_utm_content, wie angekommen; leer ohne
+  utmCampaign      String   @default("") // $entry_utm_campaign
+  utmSource        String   @default("") // $entry_utm_source
+  zielseite        String   @default("") // funnelSchluessel der Einstiegsseite; leer ohne gültige URL
+  zielseiteUrl     String? // Einstiegsseite ohne Tracking (funnelUrl), für die Links nach PostHog
+  sitzungen        Int
+  kaufblock        Int? // buy_block_viewed: Kaufblock sichtbar im Bild (seit 29.09.2026)
+  kaufbereich      Int? // buy_zone_viewed: Kaufknopf zur Hälfte im Bild
+  kaufknopf        Int? // buy_button_clicked
+  warenkorb        Int? // added_to_cart
+  checkout         Int? // checkout_started
+  kauf             Int? // order_completed, der letzten Sitzung derselben distinct_id vor dem Kauf zugeordnet
+  /// Sitzungen mit dem Schritt UND dem Schritt davor: { kaufbereich, kaufknopf, warenkorb, checkout, kauf }
+  mitVorstufe      Json     @default("{}")
+  absprung         Int      @default(0) // Sitzungen mit $is_bounce
+  absprungBasis    Int      @default(0) // Sitzungen mit bekanntem $is_bounce
+  scrollVerteilung Json     @default("{}") // { "<Prozent 0 bis 100>": Sitzungen } der Einstiegsseite
+  dauerVerteilung  Json     @default("{}") // { "<Sekunden>": Sitzungen }, ab einer Stunde auf volle Minuten
+  ohneZustimmung   Int      @default(0) // cookieless gezählt (Banner abgelehnt)
+  createdAt        DateTime @default(now())
+
+  @@unique([clientId, tag, kennung, utmCampaign, utmSource, zielseite])
+}
+
+/// Ein Import-Lauf je Kunde und Tag: macht „Tag mit 0 Sitzungen“ von „nicht importiert“ unterscheidbar und hält fest,
+/// welche Schritte an dem Tag gemessen wurden.
+model SeitenFunnelImport {
+  id           String   @id @default(cuid())
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tag          DateTime @db.Date
+  zeitzone     String
+  sitzungen    Int
+  zeilen       Int
+  gemessen     Json // { kaufblock: false, kaufbereich: true, kaufknopf: true, warenkorb: true, checkout: true, kauf: false }; fehlender Schlüssel = nicht gemessen
+  kaeufe       Int      @default(0) // order_completed-Ereignisse, die einer Sitzung des Tages zugeordnet wurden
+  importiertAm DateTime @default(now())
+
+  @@unique([clientId, tag])
+}
+
+/// Seiten-Analyse (29.09.2026): additive Tagesfakten je Kunde, Tag, Art, Zielseite und Kennung, aus PostHog.
+/// Eine Zeile = ein Wert einer Dimension (z. B. art "geraet", schluessel "Mobile") mit den Sitzungen, die ihn tragen,
+/// und deren Funnel-Schritten. Sitzung zählt am Tag ihres Beginns (PosthogConnection.zeitzone). Schritte null = an dem
+/// Tag nicht gemessen. `extra` hält, was die Art braucht (Element: tag, text, href, abschnitt, seite, rolle, rage;
+/// tempo und zeit_bis: Verteilungen Wert → Anzahl, damit Perzentile über jeden Zeitraum exakt bleiben).
+/// Vertrag: src/types/seiten-analyse.ts (FAKT_ARTEN).
+model SeitenFaktTag {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tag         DateTime @db.Date
+  art         String
+  zielseite   String   @default("") // funnelSchluessel der Einstiegsseite der Sitzung
+  kennung     String   @default("") // $entry_utm_content, wie angekommen
+  schluessel  String // stabiler Schlüssel des Werts (Gerät, Element-Hash, Checkout-Schritt …)
+  label       String   @default("")
+  sitzungen   Int      @default(0)
+  ereignisse  Int      @default(0)
+  kaufblock   Int?
+  kaufbereich Int?
+  kaufknopf   Int?
+  warenkorb   Int?
+  checkout    Int?
+  kauf        Int?
+  extra       Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@unique([clientId, tag, art, zielseite, kennung, schluessel])
+  @@index([clientId, tag, art])
+}
+
+/// Event-Kalender: was die Brand zu einem Anlass entschieden hat. Katalogtermine werden gerechnet (src/config/ecom-anlaesse.ts),
+/// hier liegt nur, was kein System weiß. Eigene Anlässe tragen einen Schlüssel "eigen-…" und ihren Namen.
+model BrandAnlass {
+  id           String    @id @default(cuid())
+  clientId     String
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  schluessel   String
+  jahr         Int
+  terminVon    DateTime  @db.Date
+  terminBis    DateTime  @db.Date
+  eigen        Boolean   @default(false)
+  name         String?
+  kaufanlass   String?
+  entscheidung String    @default("offen") // offen | dabei | auslassen
+  angebot      String?
+  notiz        String?
+  angebotVon   DateTime? @db.Date
+  angebotBis   DateTime? @db.Date
+  vorlaufTage  Int?
+  plan         Json? // AnlassPlan: Phasen, Aufgaben, Budget, Ziel, Ergebnis, Learning (src/types/event-kalender.ts)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([clientId, schluessel, jahr, terminVon])
+  @@index([clientId])
+}
+
+/// Was im Video eines Creatives passiert (Gemini): Transkript mit Zeitmarken, Hook der ersten drei Sekunden, Szenen, Merkmale.
+/// Ein Eintrag je Creative (creativeKey wie MetaAd.creativeKey). Seit 30.09.2026.
+model CreativeVideoAnalyse {
+  id            String   @id @default(cuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  creativeKey   String
+  videoUrl      String
+  status        String // ok | fehler | laeuft
+  versuche      Int      @default(0)
+  modell        String?
+  dauerSek      Float?
+  sprache       String?
+  hookText      String? // gesprochen oder eingeblendet in den ersten drei Sekunden
+  hookBild      String? // was in den ersten drei Sekunden zu sehen ist
+  hookTyp       String?
+  format        String?
+  transkript    Json? // [{ von, bis, text }]
+  szenen        Json? // [{ von, bis, beschreibung }]
+  merkmale      Json? // { sprecher, untertitel, texteImBild, produktAbSek, cta, emotion, musik }
+  fehler        String?
+  eingabeTokens Int?
+  ausgabeTokens Int?
+  kostenUsd     Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([clientId, creativeKey])
+  @@index([clientId])
+}
+
+/// Eingefrorener Stand der Seite „Creatives“, per Link ohne Login lesbar (Motion: Snapshots). Seit 30.09.2026.
+/// daten enthält die gefilterte Auswertung samt Videoanalysen, damit die öffentliche Seite nichts nachlädt.
+model CreativeSnapshot {
+  id          String              @id @default(cuid())
+  token       String              @unique
+  clientId    String
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  agencyId    String
+  titel       String
+  notiz       String?
+  ohneProfit  Boolean             @default(false)
+  daten       Json
+  erstelltVon String?
+  createdAt   DateTime            @default(now())
+  kommentare  SnapshotKommentar[]
+
+  @@index([clientId])
+}
+
+/// Kommentar von Lesern eines Snapshots (ohne Konto, Name frei), optional zu einem Creative.
+model SnapshotKommentar {
+  id          String           @id @default(cuid())
+  snapshotId  String
+  snapshot    CreativeSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  name        String
+  text        String
+  creativeKey String?
+  createdAt   DateTime         @default(now())
+
+  @@index([snapshotId])
+}
+
+/// Slack je Brand: Routinen in einen Kanal (Incoming Webhook). Seit 30.09.2026.
+/// Die Webhook-Adresse ist ein Geheimnis und liegt verschlüsselt wie die Meta-Tokens.
+model SlackVerbindung {
+  id                 String    @id @default(cuid())
+  clientId           String    @unique
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  webhookEnc         String
+  /// letzte vier Zeichen der Adresse, zum Wiedererkennen in der Oberfläche
+  webhookEnde        String
+  morgenbrief        Boolean   @default(true)
+  winnerAlarm        Boolean   @default(true)
+  gesendeterBriefId  String?
+  /// creativeKeys, die schon als Winner gemeldet wurden (nie doppelt melden)
+  gemeldeteWinner    Json      @default("[]")
+  ermuedungAlarm     Boolean   @default(true)
+  /// creativeKeys, deren Ermüdung gemeldet ist; erholt sich eins, fällt es heraus und darf später erneut gemeldet werden
+  gemeldeteErmuedung Json      @default("[]")
+  letzteNachricht    DateTime?
+  letzterFehler      String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+/// Iterations-Brief je Creative („was als Nächstes bauen“): Diagnose, Empfehlung, bis zu drei Iterationen. Seit 30.09.2026.
+model CreativeIteration {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  creativeKey String
+  tage        Int
+  brief       Json
+  modell      String
+  kostenCents Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([clientId, creativeKey, createdAt])
+}

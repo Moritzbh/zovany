@@ -1,0 +1,13 @@
+*
+!src
+!public
+!prisma
+!scripts
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!*.ts
+!*.mts
+!*.mjs
+!tsconfig.json
+!components.json

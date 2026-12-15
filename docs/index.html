@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VTTEVnf8xcLjV4PtIswDDiYiTPE4wMd4WBQFK6ZF8sA=' 'sha256-8JbXk5rzXTyDuNXO2KzWxj+ojLkoFyY6LBLsWmEO33k=' 'sha256-bvqWu7njyDZAJrmc6OPhit5ku8wJsS3x0RHVVA0Qwwc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Zovany · Ad profitability</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#171c1b;background:#f6f6f2;font:16px/1.5 "Helvetica Neue",Helvetica,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1060px;padding:0 28px 48px;margin:auto}nav,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:24px 0;border-bottom:1px solid #d5dad6}b.logo{font-size:29px;letter-spacing:-1.6px}b.logo:before{content:"";display:inline-block;width:17px;height:17px;border-radius:50%;background:#127258;margin-right:8px}a{color:inherit;text-underline-offset:4px}button,.pick,select{font:inherit;font-weight:500;cursor:pointer;background:white;border:1px solid #d1d6d2;color:inherit;padding:10px 15px;min-height:44px;border-radius:9px}button:hover,.pick:hover{background:#e4ede8}.pick,button.dark{background:#18221f;color:white;border:0}.pick:hover,.dark:hover{background:#105d49}h1{font-size:clamp(44px,6.6vw,82px);letter-spacing:-.064em;line-height:1.04;margin:58px 0 16px}i{font-family:Georgia,serif;font-weight:400;letter-spacing:-.056em;color:#12654d}p{color:#4a5651;margin:0 0 26px;max-width:660px}section{background:white;padding:26px 30px;border-radius:18px;margin:12px 0 20px;box-shadow:0 12px 40px #1931270a}small,footer,summary,nav a{font-size:14px;color:#46584f}summary{cursor:pointer;padding:12px 0}h2{font-size:21px;margin:0;letter-spacing:-.5px}.row{display:grid;grid-template-columns:2fr 1fr 1fr .8fr 1.4fr;gap:10px;text-align:right;align-items:center;border-top:1px solid #e6e9e7;padding:19px 0}.row>:first-child{text-align:left;overflow-wrap:anywhere}.head{font-size:14px;color:#54635d;padding:24px 0 12px;border:0}.result{font-size:26px;letter-spacing:-.04em;font-weight:600}.good{color:#087553}.bad{color:#ac3227}.chart{display:flex;align-items:center;gap:12px;margin:0 0 15px;font-size:14px}.chart span{background:#ebece8;display:block;flex:1;height:9px;border-radius:3px;overflow:hidden}.chart em{background:#147755;display:block;height:100%}.chart em.bad{background:#b94031}.note{font-size:15px;margin-top:12px}.note input{width:100%;font:inherit;padding:10px;border:1px solid #adbcb4;border-radius:7px}.pick:focus-within,:focus-visible{outline:3px solid #008566;outline-offset:3px}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}footer{margin-top:30px}details p{font-size:15px;margin:10px 0}#status{color:#9e342b}#preview{border:1px solid #aebdb6;padding:14px;border-radius:10px}#preview button{margin:8px}#scope{display:block;margin:18px 0 4px}#rows{max-height:620px;overflow:auto}#rows details{margin-bottom:10px}#rows summary{display:inline-block;text-decoration:underline;text-underline-offset:4px}strong{overflow-wrap:anywhere}
+@media(max-width:680px){main{padding:0 15px 32px}nav{padding:14px 0}nav a{display:none}section{padding:18px 15px}.row{grid-template-columns:1.2fr .8fr 1fr;gap:4px;padding:14px 0}.row>:nth-child(2),.row>:nth-child(3){display:none}.result{font-size:21px}h1{margin-top:36px}h2{font-size:18px}select{font-size:14px}.line{gap:6px}footer{justify-content:flex-start}}
+</style>
+<main>
+<nav><b class="logo">Zovany</b><div class="line"><a href="data:text/csv;base64,ZGF0ZSxhZF9pZCxhZF9uYW1lLHNhbGVzLHJlZnVuZHMsdGF4LHByb2R1Y3RfY29zdCxmdWxmaWxtZW50LGZlZXMsc3BlbmQsb3JkZXJzCjIwMjYtMTEtMDEsYSxTdHVkaW8sMTIwLDAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0wMSxiLFRyYWlsLDEyMCwwLDAsODQsOC40LDMuNiwzMCwxCjIwMjYtMTEtMDIsYSxTdHVkaW8sODAsMCwwLDQwLDUuNiwyLjQsMjAsMQoyMDI2LTExLTAyLGIsVHJhaWwsODAsMCwwLDU2LDUuNiwyLjQsMjAsMQoyMDI2LTExLTAzLGEsU3R1ZGlvLDExMCwwLDAsNTUsNy43LDMuMywyNy41LDEKMjAyNi0xMS0wMyxiLFRyYWlsLDExMCwwLDAsNzcsNy43LDMuMywyNy41LDEKMjAyNi0xMS0wNCxhLFN0dWRpbyw5MCwwLDAsNDUsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0wNCxiLFRyYWlsLDkwLDAsMCw2Myw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTA1LGEsU3R1ZGlvLDEwMCwwLDAsNTAsNywzLDI1LDEKMjAyNi0xMS0wNSxiLFRyYWlsLDEwMCwwLDAsNzAsNywzLDI1LDEKMjAyNi0xMS0wNixhLFN0dWRpbywxMzAsMTAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0wNixiLFRyYWlsLDEzMCwxMCwwLDg0LDguNCwzLjYsMzAsMQoyMDI2LTExLTA3LGEsU3R1ZGlvLDgwLDAsMCw0MCw1LjYsMi40LDIwLDEKMjAyNi0xMS0wNyxiLFRyYWlsLDgwLDAsMCw1Niw1LjYsMi40LDIwLDEKMjAyNi0xMS0wOCxhLFN0dWRpbywxMTAsMCwwLDU1LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMDgsYixUcmFpbCwxMTAsMCwwLDc3LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMDksYSxTdHVkaW8sOTAsMCwwLDQ1LDYuMywyLjcsMjIuNSwxCjIwMjYtMTEtMDksYixUcmFpbCw5MCwwLDAsNjMsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0xMCxhLFN0dWRpbywxMDAsMCwwLDUwLDcsMywyNSwxCjIwMjYtMTEtMTAsYixUcmFpbCwxMDAsMCwwLDcwLDcsMywyNSwxCjIwMjYtMTEtMTEsYSxTdHVkaW8sMTIwLDAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0xMSxiLFRyYWlsLDEyMCwwLDAsODQsOC40LDMuNiwzMCwxCjIwMjYtMTEtMTIsYSxTdHVkaW8sODAsMCwwLDQwLDUuNiwyLjQsMjAsMQoyMDI2LTExLTEyLGIsVHJhaWwsODAsMCwwLDU2LDUuNiwyLjQsMjAsMQoyMDI2LTExLTEzLGEsU3R1ZGlvLDExMCwwLDAsNTUsNy43LDMuMywyNy41LDEKMjAyNi0xMS0xMyxiLFRyYWlsLDExMCwwLDAsNzcsNy43LDMuMywyNy41LDEKMjAyNi0xMS0xNCxhLFN0dWRpbyw5MCwwLDAsNDUsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0xNCxiLFRyYWlsLDkwLDAsMCw2Myw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTE1LGEsU3R1ZGlvLDEwMCwwLDAsNTAsNywzLDI1LDEKMjAyNi0xMS0xNSxiLFRyYWlsLDEwMCwwLDAsNzAsNywzLDI1LDEKMjAyNi0xMS0xNixhLFN0dWRpbywxMjAsMCwwLDYwLDguNCwzLjYsMzAsMQoyMDI2LTExLTE2LGIsVHJhaWwsMTIwLDAsMCw4NCw4LjQsMy42LDMwLDEKMjAyNi0xMS0xNyxhLFN0dWRpbyw4MCwwLDAsNDAsNS42LDIuNCwyMCwxCjIwMjYtMTEtMTcsYixUcmFpbCw4MCwwLDAsNTYsNS42LDIuNCwyMCwxCjIwMjYtMTEtMTgsYSxTdHVkaW8sMTEwLDAsMCw1NSw3LjcsMy4zLDI3LjUsMQoyMDI2LTExLTE4LGIsVHJhaWwsMTEwLDAsMCw3Nyw3LjcsMy4zLDI3LjUsMQoyMDI2LTExLTE5LGEsU3R1ZGlvLDkwLDAsMCw0NSw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTE5LGIsVHJhaWwsOTAsMCwwLDYzLDYuMywyLjcsMjIuNSwxCjIwMjYtMTEtMjAsYSxTdHVkaW8sMTAwLDAsMCw1MCw3LDMsMjUsMQoyMDI2LTExLTIwLGIsVHJhaWwsMTAwLDAsMCw3MCw3LDMsMjUsMQoyMDI2LTExLTIxLGEsU3R1ZGlvLDEyMCwwLDAsNjAsOC40LDMuNiwzMCwxCjIwMjYtMTEtMjEsYixUcmFpbCwxMjAsMCwwLDg0LDguNCwzLjYsMzAsMQoyMDI2LTExLTIyLGEsU3R1ZGlvLDgwLDAsMCw0MCw1LjYsMi40LDIwLDEKMjAyNi0xMS0yMixiLFRyYWlsLDgwLDAsMCw1Niw1LjYsMi40LDIwLDEKMjAyNi0xMS0yMyxhLFN0dWRpbywxMTAsMCwwLDU1LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMjMsYixUcmFpbCwxMTAsMCwwLDc3LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMjQsYSxTdHVkaW8sOTAsMCwwLDQ1LDYuMywyLjcsMjIuNSwxCjIwMjYtMTEtMjQsYixUcmFpbCw5MCwwLDAsNjMsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0yNSxhLFN0dWRpbywxMDAsMCwwLDUwLDcsMywyNSwxCjIwMjYtMTEtMjUsYixUcmFpbCwxMDAsMCwwLDcwLDcsMywyNSwxCjIwMjYtMTEtMjYsYSxTdHVkaW8sMTIwLDAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0yNixiLFRyYWlsLDEyMCwwLDAsODQsOC40LDMuNiwzMCwxCjIwMjYtMTEtMjcsYSxTdHVkaW8sODAsMCwwLDQwLDUuNiwyLjQsMjAsMQoyMDI2LTExLTI3LGIsVHJhaWwsODAsMCwwLDU2LDUuNiwyLjQsMjAsMQoyMDI2LTExLTI4LGEsU3R1ZGlvLDExMCwwLDAsNTUsNy43LDMuMywyNy41LDEKMjAyNi0xMS0yOCxiLFRyYWlsLDExMCwwLDAsNzcsNy43LDMuMywyNy41LDEKMjAyNi0xMS0yOSxhLFN0dWRpbyw5MCwwLDAsNDUsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0yOSxiLFRyYWlsLDkwLDAsMCw2Myw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTMwLGEsU3R1ZGlvLDEwMCwwLDAsNTAsNywzLDI1LDEKMjAyNi0xMS0zMCxiLFRyYWlsLDEwMCwwLDAsNzAsNywzLDI1LDEK" download="example.csv">Sample CSV</a><label class="pick">Open CSV<input type="file" id="file" accept=".csv,text/csv"></label></div></nav>
+<h1 id="title">Same ROAS.<br><i>Which ad made money?</i></h1>
+<p id="intro">Both ads returned €4 in sales per euro spent. Follow the orders through to product costs, fulfilment and fees.</p>
+<div id="status" role="alert"></div><div hidden id="preview"><span></span><button class="dark" id="accept">Use this data</button><button id="cancel">Cancel</button></div>
+<section><div class="line"><h2>Contribution by ad</h2><select aria-label="Period" id="period"><option value="0">All dates</option><option value="7">Last 7 days</option><option value="1">Last day</option></select></div>
+<small id="scope"></small>
+<div class="row head"><span>Ad</span><span>Sales</span><span>Ad spend</span><span>ROAS</span><span>After ads</span></div>
+<div id="rows"></div>
+<div class="row"><b>Total</b><span id="sales"></span><span id="spend"></span><span id="roas"></span><b class="result" id="total"></b></div></section>
+<div class="line"><small id="explain">Contribution excludes fixed costs.</small><button id="reset">Restore sample</button></div>
+<details><summary>How the calculation works</summary><p>ROAS = sales after refunds ÷ ad spend. Contribution = sales after refunds less tax, product costs, fulfilment, fees and ad spend. Figures use EUR. The example assumes zero tax. A dash means no ad spend. The bars compare the absolute size of each contribution.</p></details>
+<details><summary>Bring your own data</summary><p><a href="data:text/csv;base64,ZGF0ZSxhZF9pZCxhZF9uYW1lLHNhbGVzLHJlZnVuZHMsdGF4LHByb2R1Y3RfY29zdCxmdWxmaWxtZW50LGZlZXMsc3BlbmQsb3JkZXJzCjIwMjYtMTEtMDEsYSxTdHVkaW8sMTIwLDAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0wMSxiLFRyYWlsLDEyMCwwLDAsODQsOC40LDMuNiwzMCwxCjIwMjYtMTEtMDIsYSxTdHVkaW8sODAsMCwwLDQwLDUuNiwyLjQsMjAsMQoyMDI2LTExLTAyLGIsVHJhaWwsODAsMCwwLDU2LDUuNiwyLjQsMjAsMQoyMDI2LTExLTAzLGEsU3R1ZGlvLDExMCwwLDAsNTUsNy43LDMuMywyNy41LDEKMjAyNi0xMS0wMyxiLFRyYWlsLDExMCwwLDAsNzcsNy43LDMuMywyNy41LDEKMjAyNi0xMS0wNCxhLFN0dWRpbyw5MCwwLDAsNDUsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0wNCxiLFRyYWlsLDkwLDAsMCw2Myw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTA1LGEsU3R1ZGlvLDEwMCwwLDAsNTAsNywzLDI1LDEKMjAyNi0xMS0wNSxiLFRyYWlsLDEwMCwwLDAsNzAsNywzLDI1LDEKMjAyNi0xMS0wNixhLFN0dWRpbywxMzAsMTAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0wNixiLFRyYWlsLDEzMCwxMCwwLDg0LDguNCwzLjYsMzAsMQoyMDI2LTExLTA3LGEsU3R1ZGlvLDgwLDAsMCw0MCw1LjYsMi40LDIwLDEKMjAyNi0xMS0wNyxiLFRyYWlsLDgwLDAsMCw1Niw1LjYsMi40LDIwLDEKMjAyNi0xMS0wOCxhLFN0dWRpbywxMTAsMCwwLDU1LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMDgsYixUcmFpbCwxMTAsMCwwLDc3LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMDksYSxTdHVkaW8sOTAsMCwwLDQ1LDYuMywyLjcsMjIuNSwxCjIwMjYtMTEtMDksYixUcmFpbCw5MCwwLDAsNjMsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0xMCxhLFN0dWRpbywxMDAsMCwwLDUwLDcsMywyNSwxCjIwMjYtMTEtMTAsYixUcmFpbCwxMDAsMCwwLDcwLDcsMywyNSwxCjIwMjYtMTEtMTEsYSxTdHVkaW8sMTIwLDAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0xMSxiLFRyYWlsLDEyMCwwLDAsODQsOC40LDMuNiwzMCwxCjIwMjYtMTEtMTIsYSxTdHVkaW8sODAsMCwwLDQwLDUuNiwyLjQsMjAsMQoyMDI2LTExLTEyLGIsVHJhaWwsODAsMCwwLDU2LDUuNiwyLjQsMjAsMQoyMDI2LTExLTEzLGEsU3R1ZGlvLDExMCwwLDAsNTUsNy43LDMuMywyNy41LDEKMjAyNi0xMS0xMyxiLFRyYWlsLDExMCwwLDAsNzcsNy43LDMuMywyNy41LDEKMjAyNi0xMS0xNCxhLFN0dWRpbyw5MCwwLDAsNDUsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0xNCxiLFRyYWlsLDkwLDAsMCw2Myw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTE1LGEsU3R1ZGlvLDEwMCwwLDAsNTAsNywzLDI1LDEKMjAyNi0xMS0xNSxiLFRyYWlsLDEwMCwwLDAsNzAsNywzLDI1LDEKMjAyNi0xMS0xNixhLFN0dWRpbywxMjAsMCwwLDYwLDguNCwzLjYsMzAsMQoyMDI2LTExLTE2LGIsVHJhaWwsMTIwLDAsMCw4NCw4LjQsMy42LDMwLDEKMjAyNi0xMS0xNyxhLFN0dWRpbyw4MCwwLDAsNDAsNS42LDIuNCwyMCwxCjIwMjYtMTEtMTcsYixUcmFpbCw4MCwwLDAsNTYsNS42LDIuNCwyMCwxCjIwMjYtMTEtMTgsYSxTdHVkaW8sMTEwLDAsMCw1NSw3LjcsMy4zLDI3LjUsMQoyMDI2LTExLTE4LGIsVHJhaWwsMTEwLDAsMCw3Nyw3LjcsMy4zLDI3LjUsMQoyMDI2LTExLTE5LGEsU3R1ZGlvLDkwLDAsMCw0NSw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTE5LGIsVHJhaWwsOTAsMCwwLDYzLDYuMywyLjcsMjIuNSwxCjIwMjYtMTEtMjAsYSxTdHVkaW8sMTAwLDAsMCw1MCw3LDMsMjUsMQoyMDI2LTExLTIwLGIsVHJhaWwsMTAwLDAsMCw3MCw3LDMsMjUsMQoyMDI2LTExLTIxLGEsU3R1ZGlvLDEyMCwwLDAsNjAsOC40LDMuNiwzMCwxCjIwMjYtMTEtMjEsYixUcmFpbCwxMjAsMCwwLDg0LDguNCwzLjYsMzAsMQoyMDI2LTExLTIyLGEsU3R1ZGlvLDgwLDAsMCw0MCw1LjYsMi40LDIwLDEKMjAyNi0xMS0yMixiLFRyYWlsLDgwLDAsMCw1Niw1LjYsMi40LDIwLDEKMjAyNi0xMS0yMyxhLFN0dWRpbywxMTAsMCwwLDU1LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMjMsYixUcmFpbCwxMTAsMCwwLDc3LDcuNywzLjMsMjcuNSwxCjIwMjYtMTEtMjQsYSxTdHVkaW8sOTAsMCwwLDQ1LDYuMywyLjcsMjIuNSwxCjIwMjYtMTEtMjQsYixUcmFpbCw5MCwwLDAsNjMsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0yNSxhLFN0dWRpbywxMDAsMCwwLDUwLDcsMywyNSwxCjIwMjYtMTEtMjUsYixUcmFpbCwxMDAsMCwwLDcwLDcsMywyNSwxCjIwMjYtMTEtMjYsYSxTdHVkaW8sMTIwLDAsMCw2MCw4LjQsMy42LDMwLDEKMjAyNi0xMS0yNixiLFRyYWlsLDEyMCwwLDAsODQsOC40LDMuNiwzMCwxCjIwMjYtMTEtMjcsYSxTdHVkaW8sODAsMCwwLDQwLDUuNiwyLjQsMjAsMQoyMDI2LTExLTI3LGIsVHJhaWwsODAsMCwwLDU2LDUuNiwyLjQsMjAsMQoyMDI2LTExLTI4LGEsU3R1ZGlvLDExMCwwLDAsNTUsNy43LDMuMywyNy41LDEKMjAyNi0xMS0yOCxiLFRyYWlsLDExMCwwLDAsNzcsNy43LDMuMywyNy41LDEKMjAyNi0xMS0yOSxhLFN0dWRpbyw5MCwwLDAsNDUsNi4zLDIuNywyMi41LDEKMjAyNi0xMS0yOSxiLFRyYWlsLDkwLDAsMCw2Myw2LjMsMi43LDIyLjUsMQoyMDI2LTExLTMwLGEsU3R1ZGlvLDEwMCwwLDAsNTAsNywzLDI1LDEKMjAyNi0xMS0zMCxiLFRyYWlsLDEwMCwwLDAsNzAsNywzLDI1LDEK" download="example.csv">Download the sample CSV</a> and replace its rows. Use one row per ad ID and day, amounts with a decimal point and no currency sign. Each import replaces the previous view. Files stay in memory and disappear when you reload. Only sample notes are saved in this browser.</p></details>
+<footer><span>Zovany · Local edition</span><a href="https://github.com/Moritzbh/zovany">Source on GitHub ↗</a><a href="https://choosealicense.com/licenses/agpl-3.0/">AGPL v3</a></footer>
+</main><script>// Zovany · campaign aggregation extracted from profitabilitaet-service and tagesreport
+const div = (a, b) => (b > 0 ? a / b : null);
+const n = (x) => {
+    const v = typeof x === "number" ? x : parseFloat(String(x ?? 0));
+    return Number.isFinite(v) ? v : 0;
+};
+const DB2_MARGE_GRENZEN = { skalieren: 0.2, halten: 0.1, beobachten: 0 };
+function ampelGewinn(marge, orders, spend) {
+    if (spend <= 0)
+        return "ohne_spend";
+    if (orders === 0)
+        return "kein_kauf";
+    if (marge === null || marge === undefined)
+        return "ueber_break_even";
+    if (marge >= DB2_MARGE_GRENZEN.skalieren)
+        return "skalieren";
+    if (marge >= DB2_MARGE_GRENZEN.halten)
+        return "halten";
+    if (marge >= DB2_MARGE_GRENZEN.beobachten)
+        return "beobachten";
+    return "ueber_break_even";
+}
+const leereEbene = () => ({
+    spend: 0, conversions: 0, bestellwert: 0, erstattetBetrag: 0, netto: 0, db1: 0, tage: new Set(),
+    impressions: 0, linkClicks: 0, lpv: 0, viewContent: 0, atc: 0, ic: 0, video3s: 0, thruplays: 0, videoImpressions: 0,
+});
+const conversionsDerAnzeige = (a) => n(a.conversions ?? a.venonBestellungen);
+function aufaddieren(s, a, tag) {
+    s.spend += n(a.spend);
+    s.conversions += conversionsDerAnzeige(a);
+    s.bestellwert += n(a.bestellwert);
+    s.erstattetBetrag += n(a.erstattetBetrag);
+    s.netto += n(a.netto);
+    s.db1 += n(a.db1);
+    if (n(a.spend) > 0)
+        s.tage.add(tag);
+    s.impressions += n(a.impressions);
+    s.linkClicks += n(a.linkClicks);
+    s.lpv += n(a.lpv);
+    s.viewContent += n(a.viewContent);
+    s.atc += n(a.atc);
+    s.ic += n(a.ic);
+    s.video3s += n(a.video3s);
+    s.thruplays += n(a.thruplays);
+    if (n(a.video3s) > 0 || n(a.thruplays) > 0)
+        s.videoImpressions += n(a.impressions);
+}
+function diagnoseAus(s) {
+    return {
+        impressions: s.impressions,
+        linkClicks: s.linkClicks,
+        lpv: s.lpv,
+        viewContent: s.viewContent,
+        atc: s.atc,
+        ic: s.ic,
+        ctr: div(s.linkClicks, s.impressions),
+        cpm: s.impressions > 0 ? (s.spend / s.impressions) * 1000 : null,
+        cpc: div(s.spend, s.linkClicks),
+        lpvRate: div(s.lpv, s.linkClicks),
+        atcRate: div(s.atc, s.lpv),
+        cpAtc: div(s.spend, s.atc),
+        hookRate: div(s.video3s, s.videoImpressions),
+        holdRate: div(s.thruplays, s.video3s),
+    };
+}
+function ebeneAus(s, kopf, spendGesamt, kinder = []) {
+    const db2 = s.db1 - s.spend;
+    const db2Marge = s.netto > 0 ? div(db2, s.netto) : null;
+    const umsatz = s.bestellwert - s.erstattetBetrag;
+    return {
+        ...kopf,
+        spend: s.spend,
+        anteilSpend: div(s.spend, spendGesamt),
+        conversions: s.conversions,
+        bestellwert: s.bestellwert,
+        erstattetBetrag: s.erstattetBetrag,
+        umsatz,
+        netto: s.netto,
+        db1: s.db1,
+        db2,
+        db2Marge,
+        cpa: s.spend > 0 ? div(s.spend, s.conversions) : null,
+        roasEcht: div(umsatz, s.spend),
+        ampel: ampelGewinn(db2Marge, s.conversions, s.spend),
+        tage: s.tage.size,
+        kinder,
+        ...(kopf.ebene === "rest" ? {} : { diagnose: diagnoseAus(s) }),
+    };
+}
+const ohneSpend = (e) => Number(e.spend < 0.5);
+const nachDb2 = (a, b) => ohneSpend(a) - ohneSpend(b) || b.db2 - a.db2 || b.spend - a.spend;
+function baumAusReports(reports, spendGesamt, nimmt) {
+    const kampagnen = new Map();
+    for (const r of reports) {
+        for (const a of r.ads ?? []) {
+            if (nimmt && !nimmt(a))
+                continue;
+            const k = kampagnen.get(a.kampagne) ?? { s: leereEbene(), adsets: new Map() };
+            const g = k.adsets.get(a.adset) ?? { s: leereEbene(), ads: new Map() };
+            const schluessel = a.adId || a.anzeige;
+            const x = g.ads.get(schluessel) ?? { s: leereEbene(), name: a.anzeige, adId: a.adId || null };
+            aufaddieren(k.s, a, r.tag);
+            aufaddieren(g.s, a, r.tag);
+            aufaddieren(x.s, a, r.tag);
+            g.ads.set(schluessel, x);
+            k.adsets.set(a.adset, g);
+            kampagnen.set(a.kampagne, k);
+        }
+    }
+    const sp = spendGesamt ?? [...kampagnen.values()].reduce((acc, k) => acc + k.s.spend, 0);
+    return [...kampagnen.entries()]
+        .map(([kName, k]) => ebeneAus(k.s, { ebene: "kampagne", name: kName, kampagne: kName, adset: null }, sp, [...k.adsets.entries()]
+        .map(([gName, g]) => ebeneAus(g.s, { ebene: "adset", name: gName, kampagne: kName, adset: gName }, sp, [...g.ads.values()]
+        .map((x) => ebeneAus(x.s, { ebene: "anzeige", name: x.name, kampagne: kName, adset: gName, adId: x.adId }, sp))
+        .sort(nachDb2)))
+        .sort(nachDb2)))
+        .sort(nachDb2);
+}
+
+if(typeof module!=="undefined") module.exports={baumAusReports};
+</script><script>"use strict";
+const aggregate = typeof require==="function" ? require("./core.js").baumAusReports : baumAusReports;
+const header="date,ad_id,ad_name,sales,refunds,tax,product_cost,fulfilment,fees,spend,orders";
+function example(){
+ const rows=[header];
+ for(let i=1;i<=30;i++){
+  const day="2026-11-"+String(i).padStart(2,"0"), factor=[1,1.2,0.8,1.1,0.9][i%5];
+  for(const [id,name,cost] of [["a","Studio",50],["b","Trail",70]]){
+   const refund=i===6?10:0;
+   rows.push([day,id,name,Math.round(100*factor)+refund,refund,0,Math.round(cost*factor),+(7*factor).toFixed(2),+(3*factor).toFixed(2),+(25*factor).toFixed(2),1].join(","));
+  }
+ }
+ return rows.join("\n");
+}
+function readRows(text){
+ const lines=text.trim().split(/\r?\n/);
+ if(lines.shift()!==header||!lines.length||lines.length>10000)throw Error("Use the sample header and 1 to 10,000 rows.");
+ const seen=new Set(),names=new Map();
+ return lines.map((row,i)=>{
+  const [tag,adId,anzeige,...values]=row.split(",");
+  const fail=msg=>{throw Error("Row "+(i+2)+" · "+msg)};
+  if(!/^\d{4}-\d\d-\d\d$/.test(tag)||!Number.isFinite(Date.parse(tag))||new Date(tag).toISOString().slice(0,10)!==tag)fail("Check the date.");
+  if(!/^[a-z0-9_-]{1,60}$/i.test(adId||"")||!anzeige?.trim()||anzeige.length>80||anzeige.includes('"'))fail("Check ID and name.");
+  if(seen.has(tag+"|"+adId))fail("Duplicate ad and day.");
+  if(names.has(adId)&&names.get(adId)!==anzeige)fail("Use one name per ID.");
+  seen.add(tag+"|"+adId);names.set(adId,anzeige);
+  if(values.length!==8||values.some(v=>!/^\d{1,9}(\.\d{1,2})?$/.test(v))||!/^\d+$/.test(values[7]))fail("Check costs and orders. No blank cells.");
+  const [bestellwert,erstattetBetrag,tax,cost,shipping,fees,spend,orders]=values.map(v=>Math.round(Number(v)*100));
+  const netto=bestellwert-erstattetBetrag-tax;
+  if(netto<0)fail("Refunds and tax exceed sales.");
+  return {tag,ads:[{kampagne:"Shop",adset:"All",adId,anzeige,bestellwert,erstattetBetrag,netto,db1:netto-cost-shipping-fees,spend,conversions:orders/100}]};
+ });
+}
+function totals(rows){return aggregate(rows,null)[0].kinder[0].kinder}
+if(typeof module!=="undefined")module.exports={example,readRows,totals};
+</script><script>"use strict";
+const byId=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR",minimumFractionDigits:n%100?2:0}).format(n/100);
+const ratio=(s,c)=>c?(s/c).toFixed(2)+"×":"—";
+const signed=n=>(n>0?"+":"")+money(n);
+let data=readRows(example()),pending=null,sample=true;
+function render(){
+ const end=data.reduce((max,r)=>r.tag>max?r.tag:max,"");
+ const days=Number(byId("period").value);
+ const rows=data.filter(r=>!days||Date.parse(end)-Date.parse(r.tag)<days*86400000);
+ const list=totals(rows),max=list.reduce((v,r)=>Math.max(v,Math.abs(r.db2)),1);
+ byId("scope").textContent=(sample?"Nordhain · Sample data":"Your CSV")+" · "+rows.reduce((min,r)=>r.tag<min?r.tag:min,end)+" to "+end;
+ const wrap=byId("rows");wrap.replaceChildren();
+ let sales=0,spend=0,total=0;
+ for(const ad of list){
+  const box=document.createElement("article");
+  box.innerHTML='<div class="row"><strong></strong><span></span><span></span><span></span><span class="result"></span></div><div class="chart"><span><em></em></span></div><details><summary>See calculation</summary><p></p><label class="note">Next test<input maxlength="250" placeholder="Write a test idea"></label><small aria-live="polite"></small></details>';
+  const fields=box.querySelector(".row").children;
+  [ad.name,money(ad.umsatz),money(ad.spend),ratio(ad.umsatz,ad.spend),signed(ad.db2)].forEach((value,i)=>fields[i].textContent=value);
+  fields[4].classList.add(ad.db2<0?"bad":"good");
+  const bar=box.querySelector("em");bar.style.width=Math.abs(ad.db2)*100/max+"%";if(ad.db2<0)bar.className="bad";
+  box.querySelector("p").textContent=ad.adId+" · "+ad.conversions+" orders · "+money(ad.umsatz)+" sales after refunds − "+money(ad.umsatz-ad.netto)+" tax − "+money(ad.netto-ad.db1)+" variable costs − "+money(ad.spend)+" ad spend = "+signed(ad.db2);
+  const note=box.querySelector("input"),msg=box.querySelector("small");
+  const key="zovany:sample:"+ad.adId;
+  if(sample){
+   try{note.value=localStorage.getItem(key)||""}catch{msg.textContent="Storage unavailable"}
+   note.oninput=()=>{try{localStorage.setItem(key,note.value);msg.textContent="Saved in this browser"}catch{msg.textContent="Storage unavailable"}};
+  }else note.parentElement.hidden=true;
+  wrap.append(box);sales+=ad.umsatz;spend+=ad.spend;total+=ad.db2;
+ }
+ byId("sales").textContent=money(sales);byId("spend").textContent=money(spend);
+ byId("roas").textContent=ratio(sales,spend);byId("total").textContent=signed(total);
+ byId("total").className="result "+(total<0?"bad":"good");
+}
+function cancel(){pending=null;byId("preview").hidden=true;byId("status").textContent=""}
+function change(isSample){
+ data=isSample?readRows(example()):pending;sample=isSample;cancel();
+ byId("title").innerHTML=sample?"Same ROAS.<br><i>Which ad made money?</i>":"Your ads.<br><i>After costs.</i>";
+ byId("intro").textContent=sample?"Both ads returned €4 in sales per euro spent. Follow the orders through to product costs, fulfilment and fees.":"Your file is open in this tab. Reload to clear it.";
+ byId("period").value="0";render();
+}
+byId("file").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value="";cancel();
+ try{
+  if(file.size>2e6)throw Error("Choose a CSV under 2 MB.");
+  pending=readRows(await file.text());
+  const ads=totals(pending);
+  byId("preview").querySelector("span").textContent=pending.length+" rows · "+ads.length+" ads · "+money(ads.reduce((s,a)=>s+a.spend,0))+" spend. Replace this view?";
+  byId("preview").hidden=false;
+ }catch(error){byId("status").textContent=error.message}
+};
+byId("period").onchange=render;byId("cancel").onclick=cancel;
+byId("accept").onclick=()=>{if(pending)change(false)};
+byId("reset").onclick=()=>change(true);
+render();
+</script></html>

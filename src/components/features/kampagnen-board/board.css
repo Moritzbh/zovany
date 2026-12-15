@@ -1,0 +1,85 @@
+/*
+ * Kampagnen-Board: Farben der Arbeitsfläche (React Flow) in Hell und Dunkel.
+ * Die Fläche ist neutrales Grau, damit die Creatives die Farbe tragen. Bereiche unterscheiden sich über Titel und
+ * einen schmalen Streifen in ihrer Kennfarbe, nicht über getönte Flächen. Zettel bleiben in beiden Themes hell mit
+ * dunkler Schrift (sie sind Papier auf der Fläche).
+ * Geltungsbereich [data-zv-app]: die Detailansicht und Dialoge (Portale im body) nutzen dieselben Werte.
+ */
+
+[data-zv-app] {
+  --wb-grund: #D9D9D5;
+  --wb-punkt: #B9B9B4;
+  --wb-bereich: #E7E7E4;
+  --wb-rahmen: #F1F1EF;
+  --wb-zeile: rgb(255 255 255 / 0.5);
+  --wb-abo: rgb(96 110 200 / 0.08);
+  --wb-karte: #FFFFFF;
+  --wb-medien: #ECECE9;
+  --wb-rand: #2B2B29;
+  --wb-tinte: #1A1A19;
+  --wb-kopf: #6E6C68;
+  --wb-idee: #FFF29A;
+  --wb-notiz: #FFFFFF;
+  --wb-zettel-tinte: #1F1D17;
+  --wb-schatten: rgb(26 26 26 / 0.45);
+  --wb-maske: rgb(26 26 26 / 0.12);
+  --wb-minimap: #F2F2F0;
+  --wb-markierung: #FFF29A;
+  --wb-balken: #0D9488;
+  --wb-abbruch: #FDBA74;
+  --wb-akzent-freigabe: #D08A1E;
+  --wb-akzent-live: #2F9E66;
+  --wb-akzent-geplant: #3F6FCB;
+  --wb-akzent-funnel: #1F8C80;
+  --wb-akzent-vergangenheit: #8F8F8B;
+  --wb-akzent-ideen: #C9B21C;
+  --wb-akzent-inspiration: #8B67CF;
+}
+
+.dark [data-zv-app] {
+  --wb-grund: #242423;
+  --wb-punkt: #3C3C3A;
+  --wb-bereich: #2E2E2D;
+  --wb-rahmen: #343433;
+  --wb-zeile: rgb(255 255 255 / 0.03);
+  --wb-abo: rgb(140 150 230 / 0.08);
+  --wb-karte: #3A3A38;
+  --wb-medien: #2A2A29;
+  --wb-rand: #62625E;
+  --wb-tinte: #EDEDEA;
+  --wb-kopf: #A3A39E;
+  --wb-idee: #E4DCB4;
+  --wb-notiz: #D8D8D4;
+  --wb-zettel-tinte: #26231A;
+  --wb-schatten: rgb(0 0 0 / 0.6);
+  --wb-maske: rgb(0 0 0 / 0.45);
+  --wb-minimap: #2F2F2E;
+  --wb-markierung: rgb(228 220 180 / 0.28);
+  --wb-balken: #46BEAF;
+  --wb-abbruch: #C98A4E;
+  --wb-akzent-freigabe: #E3A63B;
+  --wb-akzent-live: #3FB67A;
+  --wb-akzent-geplant: #7FA7E0;
+  --wb-akzent-funnel: #46BEAF;
+  --wb-akzent-vergangenheit: #8C8E87;
+  --wb-akzent-ideen: #E4DCB4;
+  --wb-akzent-inspiration: #B69BE6;
+}
+
+/* Zettel: Papier auf der Fläche, Schrift und Linien bleiben dunkel */
+[data-zv-app] .wb-zettel {
+  --wb-tinte: var(--wb-zettel-tinte);
+  --wb-rand: var(--wb-zettel-tinte);
+  --wb-karte: rgb(255 255 255 / 0.6);
+  color: var(--wb-zettel-tinte);
+}
+
+/* React Flow: Rahmenfarben der Bibliothek an die Fläche binden */
+[data-zv-app] .wb-flaeche .react-flow {
+  --xy-background-color: var(--wb-grund);
+  --xy-minimap-background-color: var(--wb-minimap);
+  --xy-minimap-mask-background-color: var(--wb-maske);
+  --xy-attribution-background-color: transparent;
+}
+[data-zv-app] .wb-flaeche .react-flow__attribution a { color: var(--wb-kopf); }
+[data-zv-app] .wb-flaeche .react-flow__minimap { border: 1px solid var(--wb-rand); border-radius: 6px; overflow: hidden; }

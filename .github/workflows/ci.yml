@@ -1,0 +1,21 @@
+name: Local release checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test demo/test.cjs
+      - run: node scripts/offline.cjs && git diff --exit-code docs/index.html public/Zovany.html
+      - run: ./start.sh > "$RUNNER_TEMP/launch.log"
+      - run: docker compose --env-file .env.demo exec -T app pnpm exec tsx scripts/check-isolation.ts
+      - run: ./start.sh test
+      - run: docker compose --env-file .env.demo exec -T app pnpm test
+      - run: docker compose --env-file .env.demo exec -T app pnpm audit --prod --audit-level high
+      - run: docker compose --env-file .env.demo restart app && docker compose --env-file .env.demo up -d --wait && ./start.sh test

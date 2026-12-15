@@ -1,0 +1,40 @@
+name: zovany-local
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: zovany_demo
+      POSTGRES_USER: zovany
+      POSTGRES_PASSWORD: ${DB_KEY:?Run ./start.sh}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "zovany", "-d", "zovany_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    build: .
+    ports: ["127.0.0.1:3194:3194"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - login:/state
+    environment:
+      DATABASE_URL: postgresql://zovany:${DB_KEY:?Run ./start.sh}@db:5432/zovany_demo
+      NEXTAUTH_URL: http://127.0.0.1:3194
+      AUTH_URL: http://127.0.0.1:3194
+      AUTH_SECRET: ${SESSION_KEY:?Run ./start.sh}
+      NEXTAUTH_SECRET: ${SESSION_KEY:?Run ./start.sh}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_KEY:?Run ./start.sh}
+      META_ALLOW_WRITES: "false"
+      MANUS_DISABLED: "true"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3194/login').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+volumes:
+  login:
+  data:
